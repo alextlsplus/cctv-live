@@ -130,7 +130,7 @@ data class ParsedSubscription(
 
 object M3uMerger {
     /** 同一订阅内，单个频道最多保留的线路数，避免测速并发过大 */
-    private const val MAX_PER_SUBSCRIPTION = 3
+    private const val MAX_PER_SUBSCRIPTION = 6
 
     /**
      * 将各订阅的条目按「归一化名称 == 频道 name / aliases 归一化值」归并到频道下，

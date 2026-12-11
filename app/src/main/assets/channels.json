@@ -1,5 +1,5 @@
 {
-  "version": 2026121103,
+  "version": 2026121104,
   "updated_at": "2026-12-11",
   "global_config": {
     "default_user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -10,6 +10,12 @@
         "name_en": "IPv6 Backbone (Overseas)",
         "url": "https://live.fanmingming.com/tv/m3u/ipv6.m3u",
         "weight": 1.2
+      },
+      {
+        "name": "国内酒店/广电源",
+        "name_en": "Mainland relays",
+        "url": "https://cdn.jsdelivr.net/gh/wwb521/live@main/tv.m3u",
+        "weight": 1.1
       },
       {
         "name": "IPv4 聚合源 (自动测速)",
@@ -156,7 +162,10 @@
       "name_en": "CCTV-13 News",
       "aliases": ["CCTV13", "CCTV-13", "CCTV13新闻", "CCTV-13新闻", "CCTV13HD", "CCTV-13 HD"],
       "youtube_url": "https://www.youtube.com/@CCTV13/live",
-      "custom_streams": []
+      "custom_streams": [
+        { "name": "HebTV CDN", "url": "https://event.pull.hebtv.com/jishi/cp1.m3u8", "weight": 1.3 },
+        { "name": "CZTV CDN", "url": "http://ali-m-l.cztv.com/channels/lantian/channel21/1080p.m3u8", "weight": 1.3 }
+      ]
     },
     {
       "id": "cctv14",
@@ -165,7 +174,9 @@
       "name_en": "CCTV-14 Children",
       "aliases": ["CCTV14", "CCTV-14", "CCTV14少儿", "CCTV-14少儿", "CCTV少儿", "CCTV14HD", "CCTV-14 HD"],
       "youtube_url": null,
-      "custom_streams": []
+      "custom_streams": [
+        { "name": "HebTV CDN", "url": "https://event.pull.hebtv.com/jishi/cp2.m3u8", "weight": 1.3 }
+      ]
     },
     {
       "id": "cctv15",
@@ -183,7 +194,10 @@
       "name_en": "CGTN News",
       "aliases": ["CGTN", "CGTN English", "CGTN英语", "CGTN HD"],
       "youtube_url": "https://www.youtube.com/@cgtn/live",
-      "custom_streams": []
+      "custom_streams": [
+        { "name": "CGTN CDN", "url": "https://english-livebkali.cgtn.com/live/encgtn_0.m3u8", "weight": 1.3 },
+        { "name": "CGTN CDN 2", "url": "https://english-livetx.cgtn.com/hls/yypdyyctzb_hd.m3u8", "weight": 1.3 }
+      ]
     },
     {
       "id": "cgtn_doc",
@@ -192,7 +206,9 @@
       "name_en": "CGTN Documentary",
       "aliases": ["CGTN纪录", "CGTN Documentary", "CGTN-Documentary", "CGTN DOC"],
       "youtube_url": "https://www.youtube.com/@CGTNDocumentary/live",
-      "custom_streams": []
+      "custom_streams": [
+        { "name": "CGTN CDN", "url": "https://english-livebkali.cgtn.com/live/doccgtn_0.m3u8", "weight": 1.3 }
+      ]
     }
   ]
 }

@@ -25,7 +25,7 @@ import kotlin.coroutines.resume
  * 得到首字节延迟 TTFB 与实测下载速率 KB/s；403/404、超时、空列表均判为不可用。
  */
 object SpeedProbe {
-    private const val HTTP_TIMEOUT_MS = 8_000L
+    private const val HTTP_TIMEOUT_MS = 12_000L
     private const val YOUTUBE_TIMEOUT_MS = 25_000L
     private const val SAMPLE_MAX_BYTES = 1024 * 1024L
     private const val SAMPLE_MAX_MS = 3_000L

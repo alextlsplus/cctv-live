@@ -97,6 +97,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
     private var lastSwitchAt = 0L
     private var connectStartedAt = 0L
     private var lowSpeedTicks = 0
+    private var lowSpeedStartBufferMs = 0L
     private var bufferingTicks = 0
     private var lastYoutubeRenewAt = 0L
     private val speedWindow = ArrayDeque<PlayerController.Sample>()
@@ -555,13 +556,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
 
             bufferingTicks = if (controller.isBuffering) bufferingTicks + 1 else 0
             val instantSpeed = sample.bytes / 1024.0
-            val starving = sample.active && instantSpeed < LOW_SPEED_KBPS && controller.bufferedAheadMs < HEALTHY_BUFFER_MS
-            lowSpeedTicks = if (starving) lowSpeedTicks + 1 else 0
+            val buffered = controller.bufferedAheadMs
+            val starving = sample.active && instantSpeed < LOW_SPEED_KBPS && buffered < HEALTHY_BUFFER_MS
+            if (starving) {
+                if (lowSpeedTicks == 0) lowSpeedStartBufferMs = buffered
+                lowSpeedTicks++
+            } else {
+                lowSpeedTicks = 0
+            }
+            // 低码率线路（如 100 KB/s 的标清转播）下载速率天然低于阈值：
+            // 只要缓冲没有在缩水，就说明速率跟得上码率，不算低速。
+            val draining = buffered <= lowSpeedStartBufferMs
 
             if (now - lastSwitchAt < SWITCH_COOLDOWN_MS) continue
             when {
                 bufferingTicks > STALL_SECONDS -> failover(R.string.auto_switch_stall, markFailed = false)
-                lowSpeedTicks >= LOW_SPEED_SECONDS -> failover(R.string.auto_switch_low_speed, markFailed = false)
+                lowSpeedTicks >= LOW_SPEED_SECONDS && draining -> failover(R.string.auto_switch_low_speed, markFailed = false)
             }
         }
     }
