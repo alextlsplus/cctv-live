@@ -13,6 +13,8 @@ import com.google.gson.annotations.SerializedName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.File
@@ -31,6 +33,15 @@ data class UpdateManifest(
 
 /** 已下载并通过校验、可以交给系统安装器的新版本。 */
 data class ReadyUpdate(val versionCode: Int, val versionName: String, val file: File)
+
+sealed class UpdateResult {
+    /** 本地构建没有仓库信息，或设备没有可用的下载目录 */
+    object Unavailable : UpdateResult()
+    object UpToDate : UpdateResult()
+    class Ready(val update: ReadyUpdate) : UpdateResult()
+    /** 所有路线都失败（网络不通、清单不完整或校验不过） */
+    object Failed : UpdateResult()
+}
 
 /**
  * 应用自更新：读取 GitHub Releases（latest-debug）里的 version.json（失败时依次改用 jsDelivr 镜像、反代网关），
@@ -71,9 +82,27 @@ object AppUpdater {
      * @param gatewayPrefix 用户配置的反代加速网关前缀；GitHub 与 jsDelivr 都失败时用它再试一次。
      * @return 有新版本且已下载校验通过时返回，否则 null。
      */
-    suspend fun checkAndDownload(context: Context, gatewayPrefix: String): ReadyUpdate? = withContext(Dispatchers.IO) {
-        if (!enabled) return@withContext null
-        val dir = updateDir(context) ?: return@withContext null
+    /** 自动检查与设置页的手动检查可能同时发生：串行执行，避免两边同时写同一个文件。 */
+    private val lock = Mutex()
+
+    /**
+     * @param onProgress 下载进度（0–100），在 IO 线程回调；每条路线开始时从 0 重新计。
+     */
+    suspend fun checkAndDownload(
+        context: Context,
+        gatewayPrefix: String,
+        onProgress: ((String, Int) -> Unit)? = null
+    ): UpdateResult = withContext(Dispatchers.IO) {
+        lock.withLock { checkLocked(context, gatewayPrefix, onProgress) }
+    }
+
+    private suspend fun checkLocked(
+        context: Context,
+        gatewayPrefix: String,
+        onProgress: ((String, Int) -> Unit)?
+    ): UpdateResult {
+        if (!enabled) return UpdateResult.Unavailable
+        val dir = updateDir(context) ?: return UpdateResult.Unavailable
         val routes = ArrayList<(String) -> String>()
         routes += { name -> releaseUrl(name) }
         for (host in MIRROR_HOSTS) routes += { name -> mirrorUrl(host, name) }
@@ -85,24 +114,26 @@ object AppUpdater {
                 if (manifest.versionCode <= BuildConfig.VERSION_CODE) {
                     dir.listFiles()?.forEach { it.delete() }
                     Log.i(TAG, "update: up to date (installed=${BuildConfig.VERSION_CODE}, latest=${manifest.versionCode})")
-                    return@withContext null
+                    return UpdateResult.UpToDate
                 }
                 val sha = manifest.sha256?.trim()?.lowercase().orEmpty()
                 val apkName = manifest.apk?.takeIf { SAFE_NAME.matches(it) } ?: "app-debug.apk"
                 if (sha.length != 64 || manifest.size <= 0 || manifest.size > MAX_APK_BYTES) {
                     Log.i(TAG, "update: manifest incomplete, ignored")
-                    return@withContext null
+                    return UpdateResult.Failed
                 }
                 val name = manifest.versionName?.takeIf { it.isNotBlank() } ?: manifest.versionCode.toString()
                 val target = File(dir, "cctv-live-${manifest.versionCode}.apk")
                 if (target.isFile && target.length() == manifest.size && sha256(target) == sha) {
-                    return@withContext ReadyUpdate(manifest.versionCode, name, target)
+                    return UpdateResult.Ready(ReadyUpdate(manifest.versionCode, name, target))
                 }
                 dir.listFiles()?.forEach { it.delete() }
                 val part = File(dir, target.name + ".part")
                 Log.i(TAG, "update: downloading ${manifest.versionCode} (${manifest.size} bytes) route=$index")
                 // 后面还有备用路线时，速度过低就放弃当前路线换下一条（大陆直连 GitHub 常只有几十 KB/s）
-                download(route(apkName), part, manifest.size, if (index < routes.lastIndex) MIN_SPEED_KBPS else 0)
+                download(route(apkName), part, manifest.size, if (index < routes.lastIndex) MIN_SPEED_KBPS else 0) { percent ->
+                    onProgress?.invoke(name, percent)
+                }
                 if (part.length() != manifest.size || sha256(part) != sha) {
                     part.delete()
                     Log.i(TAG, "update: checksum mismatch route=$index")
@@ -113,14 +144,14 @@ object AppUpdater {
                     continue
                 }
                 Log.i(TAG, "update: ready ${manifest.versionCode}")
-                return@withContext ReadyUpdate(manifest.versionCode, name, target)
+                return UpdateResult.Ready(ReadyUpdate(manifest.versionCode, name, target))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.i(TAG, "update: route=$index failed: $e")
             }
         }
-        null
+        return UpdateResult.Failed
     }
 
     private suspend fun fetchManifest(url: String): UpdateManifest? {
@@ -138,7 +169,7 @@ object AppUpdater {
         }
     }
 
-    private suspend fun download(url: String, dest: File, expected: Long, minSpeedKBps: Int) {
+    private suspend fun download(url: String, dest: File, expected: Long, minSpeedKBps: Int, onPercent: (Int) -> Unit) {
         val request = Request.Builder().url(url).header("User-Agent", Http.FALLBACK_UA).build()
         Http.client().newCall(request).await().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
@@ -148,6 +179,7 @@ object AppUpdater {
                 val buffer = ByteArray(64 * 1024)
                 var total = 0L
                 val started = SystemClock.elapsedRealtime()
+                var lastPercent = -1
                 while (true) {
                     coroutineContext.ensureActive()
                     val n = input.read(buffer)
@@ -155,6 +187,11 @@ object AppUpdater {
                     total += n
                     if (total > expected) throw IOException("larger than announced")
                     out.write(buffer, 0, n)
+                    val percent = (total * 100 / expected).toInt()
+                    if (percent != lastPercent) {
+                        lastPercent = percent
+                        onPercent(percent)
+                    }
                     val elapsed = SystemClock.elapsedRealtime() - started
                     if (minSpeedKBps > 0 && elapsed > SPEED_GRACE_MS && total / 1024.0 / (elapsed / 1000.0) < minSpeedKBps) {
                         throw IOException("too slow")

@@ -2,9 +2,11 @@ package com.cctvlive.app.ui
 
 import android.os.Bundle
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.lifecycleScope
 import com.cctvlive.app.App
 import com.cctvlive.app.BuildConfig
 import com.cctvlive.app.R
@@ -12,6 +14,10 @@ import com.cctvlive.app.data.Settings
 import com.cctvlive.app.data.SettingsStore
 import com.cctvlive.app.databinding.ActivitySettingsBinding
 import com.cctvlive.app.net.Http
+import com.cctvlive.app.update.AppUpdater
+import com.cctvlive.app.update.UpdateResult
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * 网络 / 配置设置。保存后写入 SharedPreferences，回到播放页时由
@@ -41,6 +47,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.tvRegionDetected.text = getString(R.string.region_detected, detected)
 
         setupLanguage()
+        setupUpdate()
 
         binding.btnSave.setOnClickListener { save() }
         binding.btnClearProxy.setOnClickListener {
@@ -50,6 +57,49 @@ class SettingsActivity : AppCompatActivity() {
         binding.btnReset.setOnClickListener { fill(store.defaults()) }
         binding.btnBack.setOnClickListener { finish() }
         binding.btnSave.requestFocus()
+    }
+
+    private var updateDialog: AlertDialog? = null
+    private var checkJob: Job? = null
+
+    /** 应用更新：显示当前版本、自动更新开关（切换即生效）、手动检查。 */
+    private fun setupUpdate() {
+        binding.tvVersion.text = getString(R.string.update_current, BuildConfig.VERSION_NAME)
+        binding.rgAutoUpdate.check(if (store.autoUpdate) R.id.rbAutoUpdateOn else R.id.rbAutoUpdateOff)
+        binding.rgAutoUpdate.setOnCheckedChangeListener { _, checkedId ->
+            store.autoUpdate = checkedId == R.id.rbAutoUpdateOn
+        }
+        binding.btnCheckUpdate.setOnClickListener { checkUpdateNow() }
+    }
+
+    private fun checkUpdateNow() {
+        if (checkJob?.isActive == true) return
+        binding.tvUpdateStatus.setText(R.string.update_checking)
+        checkJob = lifecycleScope.launch {
+            val gateway = binding.etProxyPrefix.text.toString().trim()
+            val result = AppUpdater.checkAndDownload(applicationContext, gateway) { version, percent ->
+                binding.tvUpdateStatus.post {
+                    binding.tvUpdateStatus.text = getString(R.string.update_downloading, version, percent)
+                }
+            }
+            if (isFinishing) return@launch
+            when (result) {
+                is UpdateResult.Ready -> {
+                    binding.tvUpdateStatus.text = getString(R.string.update_ready, result.update.versionName)
+                    updateDialog?.dismiss()
+                    updateDialog = UpdateUi.showDialog(this@SettingsActivity, result.update) { updateDialog = null }
+                }
+                UpdateResult.UpToDate -> binding.tvUpdateStatus.setText(R.string.update_latest)
+                UpdateResult.Unavailable -> binding.tvUpdateStatus.setText(R.string.update_unavailable)
+                UpdateResult.Failed -> binding.tvUpdateStatus.setText(R.string.update_failed)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        updateDialog?.dismiss()
+        updateDialog = null
+        super.onDestroy()
     }
 
     /** 当前应用内语言：空列表 = 跟随系统 */

@@ -75,6 +75,11 @@ class SettingsStore(context: Context) {
         get() = sp.getString(K_LAST_CHANNEL, null)
         set(value) = sp.edit().putString(K_LAST_CHANNEL, value).apply()
 
+    /** 是否自动检查并下载应用更新；在设置页切换后立即生效 */
+    var autoUpdate: Boolean
+        get() = sp.getBoolean(K_AUTO_UPDATE, true)
+        set(value) = sp.edit().putBoolean(K_AUTO_UPDATE, value).apply()
+
     /** 最近一次自动判断的结果：true = 中国大陆，false = 海外，null = 尚未判断过 */
     var detectedMainland: Boolean?
         get() = if (sp.contains(K_DETECTED_MAINLAND)) sp.getBoolean(K_DETECTED_MAINLAND, false) else null
@@ -94,6 +99,7 @@ class SettingsStore(context: Context) {
         const val DOH_ALIDNS = "alidns"
 
         private const val K_REMOTE = "remote_config_url"
+        private const val K_AUTO_UPDATE = "auto_update"
         private const val K_PROXY_PREFIX = "proxy_prefix"
         private const val K_DOH = "doh_mode"
         private const val K_UA = "user_agent"

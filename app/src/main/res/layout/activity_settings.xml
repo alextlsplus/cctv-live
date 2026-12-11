@@ -158,6 +158,87 @@
             style="@style/Widget.CCTV.Label"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:text="@string/lbl_update" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvVersion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/tvUpdateStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/gold"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <androidx.appcompat.widget.AppCompatTextView
+                android:id="@+id/btnCheckUpdate"
+                style="@style/Widget.CCTV.Button"
+                android:layout_width="132dp"
+                android:layout_height="36dp"
+                android:layout_marginStart="8dp"
+                android:text="@string/update_check"
+                app:autoSizeMaxTextSize="13sp"
+                app:autoSizeMinTextSize="8sp"
+                app:autoSizeTextType="uniform" />
+        </LinearLayout>
+
+        <RadioGroup
+            android:id="@+id/rgAutoUpdate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/rbAutoUpdateOn"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/bg_channel_item"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/update_auto_on"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp" />
+
+            <RadioButton
+                android:id="@+id/rbAutoUpdateOff"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/bg_channel_item"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/update_auto_off"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp" />
+        </RadioGroup>
+
+        <TextView
+            style="@style/Widget.CCTV.Label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:text="@string/lbl_proxy_prefix" />
 
         <EditText

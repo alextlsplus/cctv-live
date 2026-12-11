@@ -68,4 +68,15 @@
     <string name="update_install">Install</string>
     <string name="update_later">Later</string>
     <string name="update_no_installer">This device cannot open the installer. Please download the APK from GitHub Releases.</string>
+    <string name="lbl_update">App update</string>
+    <string name="update_current">Current version %1$s</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_auto_on">Auto update: on</string>
+    <string name="update_auto_off">Auto update: off</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_downloading">Downloading %1$s… %2$d%%</string>
+    <string name="update_ready">Version %1$s is ready to install</string>
+    <string name="update_latest">You have the latest version</string>
+    <string name="update_failed">Check failed. Please try again later.</string>
+    <string name="update_unavailable">Updates are not available for this build</string>
 </resources>

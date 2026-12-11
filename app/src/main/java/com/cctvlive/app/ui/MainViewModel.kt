@@ -24,6 +24,7 @@ import com.cctvlive.app.net.Http
 import com.cctvlive.app.net.RegionDetector
 import com.cctvlive.app.update.AppUpdater
 import com.cctvlive.app.update.ReadyUpdate
+import com.cctvlive.app.update.UpdateResult
 import com.cctvlive.app.player.PlayerController
 import com.cctvlive.app.youtube.NewPipeDownloader
 import com.cctvlive.app.youtube.YouTubeResolver
@@ -153,7 +154,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
     }
 
     private suspend fun checkAppUpdate() {
-        val ready = AppUpdater.checkAndDownload(getApplication(), settings.proxyPrefix) ?: return
+        if (!store.autoUpdate) return
+        val result = AppUpdater.checkAndDownload(getApplication(), settings.proxyPrefix)
+        val ready = (result as? UpdateResult.Ready)?.update ?: return
         if (ready.versionCode != dismissedUpdateCode) _pendingUpdate.value = ready
     }
 

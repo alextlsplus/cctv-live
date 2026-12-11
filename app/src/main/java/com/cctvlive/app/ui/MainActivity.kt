@@ -1,9 +1,7 @@
 package com.cctvlive.app.ui
 
 import android.annotation.SuppressLint
-import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -20,7 +18,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -124,40 +121,12 @@ class MainActivity : AppCompatActivity() {
 
     private var updateDialog: AlertDialog? = null
 
-    /** 新版本已在后台下载并校验完成：询问是否安装。安装本身由系统安装器完成，需要用户确认。 */
+    /** 新版本已在后台下载并校验完成：询问是否安装。 */
     private fun showUpdateDialog(update: ReadyUpdate?) {
         updateDialog?.dismiss()
         updateDialog = null
         if (update == null || isFinishing) return
-        updateDialog = AlertDialog.Builder(this)
-            .setTitle(getString(R.string.update_title, update.versionName))
-            .setMessage(R.string.update_message)
-            .setPositiveButton(R.string.update_install) { _, _ ->
-                viewModel.dismissUpdate()
-                installUpdate(update)
-            }
-            .setNegativeButton(R.string.update_later) { _, _ -> viewModel.dismissUpdate() }
-            .setOnCancelListener { viewModel.dismissUpdate() }
-            .show()
-    }
-
-    private fun installUpdate(update: ReadyUpdate) {
-        try {
-            val uri = if (Build.VERSION.SDK_INT >= 24) {
-                FileProvider.getUriForFile(this, "$packageName.fileprovider", update.file)
-            } else {
-                Uri.fromFile(update.file)
-            }
-            startActivity(
-                Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        } catch (e: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.update_no_installer, Toast.LENGTH_LONG).show()
-        } catch (e: IllegalArgumentException) {
-            Toast.makeText(this, R.string.update_no_installer, Toast.LENGTH_LONG).show()
-        }
+        updateDialog = UpdateUi.showDialog(this, update) { viewModel.dismissUpdate() }
     }
 
     override fun onDestroy() {
