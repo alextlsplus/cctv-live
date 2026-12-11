@@ -136,7 +136,11 @@ object M3uMerger {
      * 将各订阅的条目按「归一化名称 == 频道 name / aliases 归一化值」归并到频道下，
      * 并继承订阅的 weight。返回 channelId → 线路列表。
      */
-    fun merge(channels: List<ChannelConfig>, subscriptions: List<ParsedSubscription>): Map<String, List<M3uEntry>> {
+    fun merge(
+        channels: List<ChannelConfig>,
+        subscriptions: List<ParsedSubscription>,
+        blockedKeywords: List<String> = emptyList()
+    ): Map<String, List<M3uEntry>> {
         val aliasToChannel = HashMap<String, String>()
         for (channel in channels) {
             val names = ArrayList<String>()
@@ -156,6 +160,7 @@ object M3uMerger {
                 val channelId = aliasToChannel[M3uParser.normalize(item.title)]
                     ?: item.tvgName?.let { aliasToChannel[M3uParser.normalize(it)] }
                     ?: continue
+                if (blockedKeywords.any { item.url.contains(it, ignoreCase = true) }) continue
                 val count = countPerChannel[channelId] ?: 0
                 if (count >= MAX_PER_SUBSCRIPTION) continue
                 if (!seenUrls.getOrPut(channelId) { HashSet() }.add(item.url)) continue

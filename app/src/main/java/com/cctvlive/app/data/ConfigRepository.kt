@@ -97,7 +97,7 @@ class ConfigRepository(context: Context, private val settingsStore: SettingsStor
             }
         }
         if (parsed.isNotEmpty()) {
-            _m3uIndex.value = M3uMerger.merge(_config.value.safeChannels, parsed)
+            _m3uIndex.value = M3uMerger.merge(_config.value.safeChannels, parsed, blockedKeywords())
         }
     }
 
@@ -131,7 +131,7 @@ class ConfigRepository(context: Context, private val settingsStore: SettingsStor
                 }
             }.awaitAll().filterNotNull()
         }
-        val merged = M3uMerger.merge(_config.value.safeChannels, parsed)
+        val merged = M3uMerger.merge(_config.value.safeChannels, parsed, blockedKeywords())
         val changed = merged != _m3uIndex.value
         _m3uIndex.value = merged
         changed
@@ -165,4 +165,7 @@ class ConfigRepository(context: Context, private val settingsStore: SettingsStor
         val digest = MessageDigest.getInstance("MD5").digest(url.toByteArray(Charsets.UTF_8))
         return File(m3uDir, digest.joinToString("") { "%02x".format(it) } + ".m3u")
     }
+
+    private fun blockedKeywords(): List<String> =
+        _config.value.globalConfig?.blockedUrlKeywords.orEmpty().filterNotNull().map { it.trim() }.filter { it.isNotEmpty() }
 }

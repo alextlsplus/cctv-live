@@ -23,7 +23,9 @@ data class RemoteConfig(
 data class GlobalConfig(
     @SerializedName("default_user_agent") val defaultUserAgent: String? = null,
     @SerializedName("default_referer") val defaultReferer: String? = null,
-    @SerializedName("m3u_subscriptions") val m3uSubscriptions: List<M3uSubscription?>? = null
+    @SerializedName("m3u_subscriptions") val m3uSubscriptions: List<M3uSubscription?>? = null,
+    /** 订阅线路的 URL 含其中任一关键字即丢弃（用于剔除内容错误的线路）。 */
+    @SerializedName("blocked_url_keywords") val blockedUrlKeywords: List<String?>? = null
 )
 
 data class M3uSubscription(

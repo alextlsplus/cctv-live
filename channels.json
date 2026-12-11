@@ -1,9 +1,10 @@
 {
-  "version": 2026121104,
+  "version": 2026121106,
   "updated_at": "2026-12-11",
   "global_config": {
     "default_user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     "default_referer": "https://tv.cctv.com/",
+    "blocked_url_keywords": ["event.pull.hebtv.com", "tvbox6.icu", "id=cctv8k", "ali-m-l.cztv.com"],
     "m3u_subscriptions": [
       {
         "name": "IPv6 广电主干源 (海外高速)",
@@ -162,10 +163,7 @@
       "name_en": "CCTV-13 News",
       "aliases": ["CCTV13", "CCTV-13", "CCTV13新闻", "CCTV-13新闻", "CCTV13HD", "CCTV-13 HD"],
       "youtube_url": "https://www.youtube.com/@CCTV13/live",
-      "custom_streams": [
-        { "name": "HebTV CDN", "url": "https://event.pull.hebtv.com/jishi/cp1.m3u8", "weight": 1.3 },
-        { "name": "CZTV CDN", "url": "http://ali-m-l.cztv.com/channels/lantian/channel21/1080p.m3u8", "weight": 1.3 }
-      ]
+      "custom_streams": []
     },
     {
       "id": "cctv14",
@@ -174,9 +172,7 @@
       "name_en": "CCTV-14 Children",
       "aliases": ["CCTV14", "CCTV-14", "CCTV14少儿", "CCTV-14少儿", "CCTV少儿", "CCTV14HD", "CCTV-14 HD"],
       "youtube_url": null,
-      "custom_streams": [
-        { "name": "HebTV CDN", "url": "https://event.pull.hebtv.com/jishi/cp2.m3u8", "weight": 1.3 }
-      ]
+      "custom_streams": []
     },
     {
       "id": "cctv15",
