@@ -2,6 +2,7 @@ package com.cctvlive.app.update
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import com.cctvlive.app.BuildConfig
 import com.cctvlive.app.engine.SourceBuilder
@@ -39,6 +40,8 @@ data class ReadyUpdate(val versionCode: Int, val versionName: String, val file: 
 object AppUpdater {
     private const val TAG = "CCTV"
     private const val MAX_APK_BYTES = 200L * 1024 * 1024
+    private const val MIN_SPEED_KBPS = 150
+    private const val SPEED_GRACE_MS = 15_000L
     private val SAFE_NAME = Regex("[A-Za-z0-9._-]+")
     private val gson = Gson()
 
@@ -49,8 +52,11 @@ object AppUpdater {
         "https://github.com/${BuildConfig.GITHUB_REPO}/releases/download/latest-debug/$name"
 
     /** 云端编译同时把安装包发布到 dist 分支；jsDelivr 在中国大陆可直连，GitHub 不行。 */
-    private fun mirrorUrl(name: String) =
-        "https://cdn.jsdelivr.net/gh/${BuildConfig.GITHUB_REPO}@dist/$name"
+    private fun mirrorUrl(host: String, name: String) =
+        "https://$host/gh/${BuildConfig.GITHUB_REPO}@dist/$name"
+
+    /** jsDelivr 的几个入口走不同的 CDN，各地速度差异很大，逐个尝试。 */
+    private val MIRROR_HOSTS = listOf("cdn.jsdelivr.net", "fastly.jsdelivr.net", "testingcf.jsdelivr.net", "gcore.jsdelivr.net")
 
     /** API 24 以下的系统安装器只认 file://，安装包必须放在外部缓存目录。 */
     private fun updateDir(context: Context): File? {
@@ -70,7 +76,7 @@ object AppUpdater {
         val dir = updateDir(context) ?: return@withContext null
         val routes = ArrayList<(String) -> String>()
         routes += { name -> releaseUrl(name) }
-        routes += { name -> mirrorUrl(name) }
+        for (host in MIRROR_HOSTS) routes += { name -> mirrorUrl(host, name) }
         if (gatewayPrefix.isNotBlank()) routes += { name -> SourceBuilder.proxiedUrl(gatewayPrefix, releaseUrl(name)) }
 
         for ((index, route) in routes.withIndex()) {
@@ -95,7 +101,8 @@ object AppUpdater {
                 dir.listFiles()?.forEach { it.delete() }
                 val part = File(dir, target.name + ".part")
                 Log.i(TAG, "update: downloading ${manifest.versionCode} (${manifest.size} bytes) route=$index")
-                download(route(apkName), part, manifest.size)
+                // 后面还有备用路线时，速度过低就放弃当前路线换下一条（大陆直连 GitHub 常只有几十 KB/s）
+                download(route(apkName), part, manifest.size, if (index < routes.lastIndex) MIN_SPEED_KBPS else 0)
                 if (part.length() != manifest.size || sha256(part) != sha) {
                     part.delete()
                     Log.i(TAG, "update: checksum mismatch route=$index")
@@ -131,7 +138,7 @@ object AppUpdater {
         }
     }
 
-    private suspend fun download(url: String, dest: File, expected: Long) {
+    private suspend fun download(url: String, dest: File, expected: Long, minSpeedKBps: Int) {
         val request = Request.Builder().url(url).header("User-Agent", Http.FALLBACK_UA).build()
         Http.client().newCall(request).await().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
@@ -140,6 +147,7 @@ object AppUpdater {
                 val input = body.byteStream()
                 val buffer = ByteArray(64 * 1024)
                 var total = 0L
+                val started = SystemClock.elapsedRealtime()
                 while (true) {
                     coroutineContext.ensureActive()
                     val n = input.read(buffer)
@@ -147,6 +155,10 @@ object AppUpdater {
                     total += n
                     if (total > expected) throw IOException("larger than announced")
                     out.write(buffer, 0, n)
+                    val elapsed = SystemClock.elapsedRealtime() - started
+                    if (minSpeedKBps > 0 && elapsed > SPEED_GRACE_MS && total / 1024.0 / (elapsed / 1000.0) < minSpeedKBps) {
+                        throw IOException("too slow")
+                    }
                 }
             }
         }
