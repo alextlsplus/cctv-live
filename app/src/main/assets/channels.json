@@ -1,5 +1,5 @@
 {
-  "version": 2026121106,
+  "version": 2026121107,
   "updated_at": "2026-12-11",
   "global_config": {
     "default_user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -163,7 +163,9 @@
       "name_en": "CCTV-13 News",
       "aliases": ["CCTV13", "CCTV-13", "CCTV13新闻", "CCTV-13新闻", "CCTV13HD", "CCTV-13 HD"],
       "youtube_url": "https://www.youtube.com/@CCTV13/live",
-      "custom_streams": []
+      "custom_streams": [
+        { "name": "Auto #1", "url": "http://63.141.230.178:82/gslb/zbdq5.m3u8?id=cctv13hd", "weight": 1.2, "auto": true }
+      ]
     },
     {
       "id": "cctv14",

@@ -153,3 +153,13 @@ app/src/main/java/com/cctvlive/app/
 - `global_config.blocked_url_keywords`：订阅线路的 URL 含其中任一关键字即被丢弃，用来剔除“能连通但内容不对”的线路（测试卡、录像回放、串台）。
 - 每个订阅对每个频道最多保留 6 条线路；测速超时 12 秒。
 - 低速切换只在缓冲持续缩水时触发，低码率线路不会被误判。
+
+## 线路自动检测（CCTV-13）
+
+- `.github/workflows/check-streams.yml` 每天北京时间 05:17 运行一次，也可在 Actions 页面手动触发并填写要检测的频道 id（空格分隔）。
+- `tools/check_streams.py` 从各订阅里找出该频道的全部线路，逐条测速（速率 ≥150 KB/s、首包 <4 秒），并隔 12 秒复查播放列表是否在前进（确认是直播）。
+- 通过的线路最多固定 3 条，写入该频道的 `custom_streams`，带 `"auto": true` 标记；上次固定且仍可用的线路优先保留。手写的线路（不带 `auto`）不会被改动。
+- 只有固定的线路发生变化时才提交，并自动调大 `version`，应用下次启动时通过远程配置生效，不需要重新装包。jsDelivr 有缓存，生效可能延迟数小时。
+- 局限：检测在 GitHub 的海外机房进行，结果代表海外网络；它只能判断“能连通、够快、在直播”，判断不了画面内容是否正确，内容不对的线路仍需加入 `blocked_url_keywords`。
+- 本机试跑：`python tools/check_streams.py cctv13 --dry-run`
+

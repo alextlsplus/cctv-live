@@ -1,0 +1,44 @@
+name: Check streams
+
+# Probes the public lines of the listed channels once a day and pins the working
+# ones into channels.json (custom_streams entries marked "auto": true).
+on:
+  schedule:
+    - cron: "17 21 * * *"   # 05:17 Beijing time
+  workflow_dispatch:
+    inputs:
+      channels:
+        description: "Channel ids to check (space separated)"
+        default: "cctv13"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: check-streams
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Probe lines
+        env:
+          CHANNELS: ${{ github.event.inputs.channels || 'cctv13' }}
+        run: python3 tools/check_streams.py $CHANNELS
+
+      - name: Commit updated channels.json
+        run: |
+          if git diff --quiet; then
+            echo "No change."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add channels.json app/src/main/assets/channels.json
+          git commit -m "Update pinned stream lines [skip ci]"
+          git push
