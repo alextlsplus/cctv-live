@@ -63,4 +63,9 @@
     <string name="invalid_proxy">HTTP proxy must be host:port</string>
     <string name="invalid_url">URL must start with http:// or https://: %1$s</string>
     <string name="about_fmt">v%1$s · config %2$d</string>
+    <string name="update_title">Update available: %1$s</string>
+    <string name="update_message">The new version has been downloaded. Install it now? Android will ask you to confirm.</string>
+    <string name="update_install">Install</string>
+    <string name="update_later">Later</string>
+    <string name="update_no_installer">This device cannot open the installer. Please download the APK from GitHub Releases.</string>
 </resources>

@@ -33,6 +33,15 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleDebug --stacktrace
 
+      # 应用内自动更新读取的版本清单：版本号 = 本工作流的运行编号
+      - name: Write version.json
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          printf '{"version_code": %s, "version_name": "1.0.%s", "apk": "app-debug.apk", "size": %s, "sha256": "%s", "commit": "%s"}\n' \
+            "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" "$(stat -c %s "$APK")" "$(sha256sum "$APK" | cut -d' ' -f1)" "$GITHUB_SHA" \
+            > app/build/outputs/apk/debug/version.json
+          cat app/build/outputs/apk/debug/version.json
+
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
@@ -56,7 +65,9 @@ jobs:
           # softprops/action-gh-release@v2 中「覆盖同名附件」的输入名为 overwrite_files
           overwrite_files: true
           fail_on_unmatched_files: true
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/version.json
           body: |
             由 GitHub Actions 自动构建，每次推送到 main 都会覆盖此版本。
 
@@ -64,3 +75,22 @@ jobs:
             - 提交：${{ github.sha }}
 
             在手机 / 电视浏览器中直接点击下方 **app-debug.apk** 即可下载安装（已固定调试签名，可覆盖升级）。
+
+      # 中国大陆无法直连 GitHub Releases：把安装包和版本清单同时放到 dist 分支，
+      # 应用通过 jsDelivr 读取（单文件上限 20MB）。每次强制覆盖，分支只保留一个提交。
+      - name: Publish to dist branch (jsDelivr mirror)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir dist-out
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/version.json dist-out/
+          cd dist-out
+          git init -q -b dist
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -q -m "Build #${GITHUB_RUN_NUMBER}"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" dist
+          for f in version.json app-debug.apk; do
+            curl -fsS -m 30 "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@dist/${f}" > /dev/null || true
+          done

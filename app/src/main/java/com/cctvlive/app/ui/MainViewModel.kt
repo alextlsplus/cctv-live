@@ -22,6 +22,8 @@ import com.cctvlive.app.engine.SourceSelector
 import com.cctvlive.app.engine.SpeedProbe
 import com.cctvlive.app.net.Http
 import com.cctvlive.app.net.RegionDetector
+import com.cctvlive.app.update.AppUpdater
+import com.cctvlive.app.update.ReadyUpdate
 import com.cctvlive.app.player.PlayerController
 import com.cctvlive.app.youtube.NewPipeDownloader
 import com.cctvlive.app.youtube.YouTubeResolver
@@ -81,6 +83,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
     val state: StateFlow<UiState> = _state
 
     private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 8)
+
+    /** 已下载好、等待用户确认安装的新版本 */
+    private val _pendingUpdate = MutableStateFlow<ReadyUpdate?>(null)
+    val pendingUpdate: StateFlow<ReadyUpdate?> = _pendingUpdate
+    private var dismissedUpdateCode = 0
     val events: SharedFlow<UiEvent> = _events
 
     private var selectionJob: Job? = null
@@ -130,6 +137,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
             if (!firstDetection) redetectRegion()
         }
         viewModelScope.launch { monitorLoop() }
+        viewModelScope.launch { maintenanceLoop() }
+    }
+
+    /** 运行期维护：每 30 分钟刷新一次远程线路配置与订阅，每 6 小时检查一次应用更新。 */
+    private suspend fun maintenanceLoop() {
+        delay(UPDATE_FIRST_DELAY_MS)
+        var round = 0
+        while (true) {
+            if (round % UPDATE_EVERY_ROUNDS == 0) checkAppUpdate()
+            delay(CONFIG_REFRESH_MS)
+            round++
+            if (!m3uLoading) refreshRemoteData()
+        }
+    }
+
+    private suspend fun checkAppUpdate() {
+        val ready = AppUpdater.checkAndDownload(getApplication(), settings.proxyPrefix) ?: return
+        if (ready.versionCode != dismissedUpdateCode) _pendingUpdate.value = ready
+    }
+
+    /** 用户选择“稍后”：本次运行不再提示这个版本，下次启动再问。 */
+    fun dismissUpdate() {
+        _pendingUpdate.value?.let { dismissedUpdateCode = it.versionCode }
+        _pendingUpdate.value = null
     }
 
     private suspend fun refreshRemoteData() {
@@ -591,6 +622,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
         private const val ZAP_DEBOUNCE_MS = 350L
         private const val CONNECT_TIMEOUT_MS = 12_000L
         private const val SWITCH_COOLDOWN_MS = 15_000L
+        private const val UPDATE_FIRST_DELAY_MS = 20_000L
+        private const val CONFIG_REFRESH_MS = 30 * 60_000L
+        private const val UPDATE_EVERY_ROUNDS = 12
         private const val LOW_SPEED_KBPS = 150.0
         private const val LOW_SPEED_SECONDS = 5
         private const val STALL_SECONDS = 4

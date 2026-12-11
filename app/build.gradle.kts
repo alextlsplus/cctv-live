@@ -19,6 +19,7 @@ android {
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
         vectorDrawables.useSupportLibrary = true
+        buildConfigField("String", "GITHUB_REPO", "\"$ghRepo\"")
         buildConfigField(
             "String",
             "DEFAULT_REMOTE_CONFIG_URL",
