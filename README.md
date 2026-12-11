@@ -1,0 +1,144 @@
+# 央视直播（CCTV Live）
+
+兼容 Android 5.0+（minSdk 21）的央视直播应用，同时适配手机（触屏）与 Android TV（遥控器）。
+调度策略：**YouTube 官方直播优先 → 公开 M3U / IPv6 源补位 → 直连与 `[加速]` 反代双轨测速择优**。
+
+## 下载安装
+
+每次推送到 `main`，GitHub Actions 会自动编译并发布到 **Releases → `latest-debug`**（Pre-release）。
+用手机或电视浏览器打开仓库的 Releases 页面，点击 `app-debug.apk` 即可下载安装。
+仓库内固定了调试签名（`keystore/debug.keystore`），新版本可直接覆盖安装。
+
+## 操作方式
+
+| 遥控器 | 作用 |
+| --- | --- |
+| 上 / 下（或 CH+ / CH-） | 上一个 / 下一个频道 |
+| 左 / 右 | 在当前频道的可用数据源之间切换 |
+| 确认键 | 呼出左侧频道抽屉；在抽屉内确认即换台并收起 |
+| 右键（抽屉打开时） | 收起抽屉 |
+| 菜单键 | 打开「网络 / 配置设置」 |
+| 返回键 | 收起抽屉；播放界面 2 秒内连按两次退出 |
+
+| 触屏 | 作用 |
+| --- | --- |
+| 单击画面 | 显示 / 隐藏底部数据源状态栏 |
+| 双击画面，或点状态栏「☰ 频道」 | 打开频道抽屉（内含「设置」入口） |
+| 上滑 / 下滑 | 下一个 / 上一个频道 |
+| 左滑 / 右滑 | 切换数据源 |
+| 点击状态栏上的线路标签 | 切换到该线路（失效线路会先重新测速） |
+
+底部状态栏正常播放 6 秒无操作后自动淡出；自动切源、网络异常、点击或按键时重新浮现。
+
+## 语言 / Language
+
+支持简体中文与 English。在「设置」页顶部的 **语言 / Language** 中选择「跟随系统 / 简体中文 / English」，
+选择后立即生效并自动记住；切换时界面会重建，但当前频道不会中断。Android 13+ 也可在系统的「应用语言」里切换。
+
+- 界面文案：`res/values/strings.xml`（英文，兜底）与 `res/values-zh/strings.xml`（简体中文）。
+- 频道名：英文界面显示 `channels.json` 里的 `name_en`，缺失或为空时回退显示 `name`。
+
+## 国内 / 海外网络判断
+
+中国大陆网络访问不了 YouTube，国内源直连也足够快，所以大陆用户**不生成 YouTube 官方源，也不生成 `[加速]` 线路**
+（即使填了反代前缀也不会走，不消耗 Workers 配额）。
+
+「设置 → 网络区域」有三个选项：
+
+| 选项 | 行为 |
+| --- | --- |
+| 自动判断（默认） | 按下面的规则探测，结果会显示在该选项上方 |
+| 中国大陆 | 强制不使用 YouTube 与 `[加速]` |
+| 海外 | 强制启用 YouTube 与 `[加速]` |
+
+自动判断同时做两件事（各约 4 秒超时）：读取 `https://www.cloudflare.com/cdn-cgi/trace` 返回的出口 IP 国家代码，
+以及测试 `https://www.youtube.com/generate_204` 是否连通。
+
+- 出口不在中国大陆 → 海外
+- 出口在中国大陆但 YouTube 能连通（设备已挂代理）→ 按海外处理
+- 出口在中国大陆且 YouTube 不通 → 中国大陆
+- 两项都失败（多半断网）→ 沿用上次结果；从未判断过则按海外处理
+
+首次启动会等这次探测完成再选源；之后每次启动、点击「重新测速连接」、修改 HTTP 代理或 DoH 时在后台复查。
+
+## 远程配置 `channels.json`
+
+- 启动时先读本地缓存（无缓存则读内置 `assets/channels.json`）立即起播，同时后台拉取远程配置。
+- **仅当远程 `version` 大于本地 `version` 时**才更新缓存并热刷新频道与源池——修改后务必把 `version` 调大。
+- 默认地址为 `https://cdn.jsdelivr.net/gh/<OWNER>/<REPO>@main/channels.json`。
+  通过 GitHub Actions 编译时会自动替换为本仓库的 `<OWNER>/<REPO>`，也可在「设置 → 远程 channels.json 地址」中改写。
+- 所以日常维护只需：编辑仓库根目录的 `channels.json` → 调大 `version` → 提交。无需重新装包。
+- jsDelivr 对 `@main` 有最长约 12 小时缓存；想立即生效可访问
+  `https://purge.jsdelivr.net/gh/<OWNER>/<REPO>@main/channels.json`。
+
+字段说明：
+
+| 字段 | 说明 |
+| --- | --- |
+| `global_config.default_user_agent` / `default_referer` | 全局默认请求头 |
+| `global_config.m3u_subscriptions[]` | 外部 M3U 订阅，`weight` 会被其下所有线路继承 |
+| `channels[].name_en` | 可选，英文界面显示的频道名；`m3u_subscriptions[].name_en` 同理 |
+| `channels[].aliases` | M3U 频道名匹配用别名（去空格、去短横线、转大写后比较） |
+| `channels[].youtube_url` | YouTube 直播页地址；为 `null` 时跳过 YouTube 解析 |
+| `channels[].custom_streams[]` | 自定义线路，支持 `name`、`url`、`weight`、`referer`、`user_agent` |
+
+## 反代加速网关（Cloudflare Workers）
+
+1. 在 Cloudflare 新建一个 Worker，把 [`workers/proxy.js`](workers/proxy.js) 的内容粘贴进去并部署。
+   建议把脚本顶部的 `ACCESS_TOKEN` 改成你自己的口令。
+2. 在应用「设置 → 反代加速网关前缀」中填入：
+
+   ```
+   https://你的Worker域名/?token=cctv2026&url=
+   ```
+
+3. 保存后立即生效：每条非 YouTube 线路都会多出一条名称带 ` [加速]` 的副本参与测速。
+
+为节省 Workers 每日 10 万次免费额度，只要直连线路实测 **≥ 300 KB/s 且首字节延迟 < 1500 ms** 就优先用直连，
+除非 `[加速]` 线路速率达到直连的 2 倍以上。YouTube 官方流不会生成 `[加速]` 副本。清空前缀即关闭反代。
+
+前缀中含 `?` 或 `=` 时，原始地址会先做 URL 编码再拼到末尾；否则按路径直接拼接。
+
+## 设置项一览
+
+反代加速网关前缀、远程 `channels.json` 地址、自定义 M3U 订阅（每行一个）、DNS over HTTPS（Cloudflare / 阿里）、
+HTTP 代理、全局 User-Agent、全局 Referer。全部保存即生效，无需重启。
+
+## 自动切源规则
+
+- 播放中连续 5 秒下载速率低于 150 KB/s，或连续缓冲超过 4 秒 → 自动切到下一条可用线路（两次切换至少间隔 15 秒）。
+- YouTube 链接约 6 小时过期，播放遇到 HTTP 403 时自动重新解析并续播。
+- 所有线路都不可用时，画面中央显示提示卡片，提供「重新测速连接 / 切换其他频道 / 网络/配置设置」。
+
+## 工程结构
+
+```
+app/src/main/java/com/cctvlive/app/
+├── App.kt                    Conscrypt 注册 → OkHttp → NewPipe 初始化
+├── data/
+│   ├── model/Models.kt       channels.json 数据模型与运行期线路模型
+│   ├── ConfigRepository.kt   三级加载 + version 校验 + M3U 并发拉取
+│   ├── M3uParser.kt          M3U/TXT 解析、频道名归一化与归并
+│   └── SettingsStore.kt      用户设置
+├── net/Http.kt               OkHttp：DoH、HTTP 代理、旧系统根证书补丁
+├── youtube/                  NewPipeExtractor 适配与 hlsManifestUrl 解析
+├── engine/
+│   ├── SourceBuilder.kt      生成直连 / [加速] 双轨候选线路
+│   ├── SpeedProbe.kt         m3u8 + 首个分片测速（KB/s、TTFB）
+│   └── SourceSelector.kt     择优算法
+├── player/PlayerController.kt  Media3 ExoPlayer 封装，硬解优先、自动降级软解
+└── ui/                       主界面、频道抽屉、状态栏、设置页
+```
+
+## 本地编译（可选）
+
+需要 JDK 17 与 Android SDK（compileSdk 35）：
+
+```
+./gradlew assembleDebug
+```
+
+## 说明
+
+本应用只是播放器，不提供任何节目内容。YouTube 直播来自各频道官方账号，其余线路来自
+`channels.json` 中配置的第三方公开订阅，可用性由订阅提供方决定，请自行确认使用是否符合当地法律与版权要求。

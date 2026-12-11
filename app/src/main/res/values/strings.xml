@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 默认（英文）文案，作为所有语言的兜底；简体中文见 values-zh/strings.xml -->
+<resources>
+    <string name="app_name">CCTV Live</string>
+    <string name="channels_title">Channels</string>
+    <string name="settings">Settings</string>
+    <string name="menu_channels">☰ Channels</string>
+    <string name="press_back_again">Press back again to exit</string>
+    <string name="probing">Testing sources…</string>
+    <string name="probing_progress">Testing sources %1$d/%2$d</string>
+    <string name="connecting">Connecting to %1$s</string>
+    <string name="no_source_title">No available stream sources</string>
+    <string name="no_source_msg">All %2$d sources for %1$s failed the speed test or cannot be played. Check your network, or set a boost gateway / custom M3U playlist in Settings.</string>
+    <string name="no_source_msg_empty">No sources were matched for %1$s. Check your network and retry, or add a custom M3U playlist in Settings.</string>
+    <string name="btn_retry">Retry</string>
+    <string name="btn_other_channel">Channels</string>
+    <string name="btn_net_settings">Settings</string>
+    <string name="status_timeout">Unavailable</string>
+    <string name="status_failed">Failed</string>
+    <string name="status_testing">Testing…</string>
+    <string name="status_pending">Queued</string>
+    <string name="source_youtube">YouTube Official</string>
+    <string name="suffix_boost">[Boost]</string>
+    <string name="source_custom_n">Custom %1$d</string>
+    <string name="source_sub_n">Playlist %1$d</string>
+    <string name="auto_switch_low_speed">Low speed, switched to %1$s</string>
+    <string name="auto_switch_stall">Buffering, switched to %1$s</string>
+    <string name="auto_switch_error">Source error, switched to %1$s</string>
+    <string name="yt_renewed">YouTube token expired, renewed automatically</string>
+    <string name="decoder_fallback">Hardware decoder failed, using software decoder</string>
+    <string name="config_updated">Channel config updated to %1$s</string>
+
+    <string name="settings_title">Network / Config Settings</string>
+    <string name="lbl_language">语言 / Language</string>
+    <string name="lang_system">System</string>
+    <string name="lang_zh" translatable="false">简体中文</string>
+    <string name="lang_en" translatable="false">English</string>
+    <string name="lbl_region">Network region (Mainland China skips YouTube and [Boost] routes)</string>
+    <string name="region_auto">Auto detect</string>
+    <string name="region_cn">Mainland China</string>
+    <string name="region_global">Overseas</string>
+    <string name="region_detected">Auto-detected: %1$s</string>
+    <string name="region_unknown">not detected yet</string>
+    <string name="lbl_proxy_prefix">Boost gateway prefix (leave empty to disable [Boost] routes)</string>
+    <string name="hint_proxy_prefix" translatable="false">https://your-worker.workers.dev/?token=cctv2026&amp;url=</string>
+    <string name="lbl_remote_url">Remote channels.json URL</string>
+    <string name="lbl_m3u">Custom M3U playlists (one URL per line, or "name,URL")</string>
+    <string name="hint_m3u" translatable="false">https://example.com/live.m3u</string>
+    <string name="lbl_doh">DNS over HTTPS</string>
+    <string name="doh_off">Off (system DNS)</string>
+    <string name="doh_cf" translatable="false">Cloudflare</string>
+    <string name="doh_ali">AliDNS</string>
+    <string name="lbl_ua">Global User-Agent (empty = config default)</string>
+    <string name="lbl_referer">Global Referer (empty = config default)</string>
+    <string name="lbl_http_proxy">HTTP proxy (host:port, empty = direct)</string>
+    <string name="hint_http_proxy" translatable="false">192.168.1.2:7890</string>
+    <string name="btn_save">Save &amp; apply</string>
+    <string name="btn_clear_proxy">Clear gateway</string>
+    <string name="btn_reset">Reset</string>
+    <string name="btn_back">Back</string>
+    <string name="saved">Settings saved and applied</string>
+    <string name="invalid_proxy">HTTP proxy must be host:port</string>
+    <string name="invalid_url">URL must start with http:// or https://: %1$s</string>
+    <string name="about_fmt">v%1$s · config %2$d</string>
+</resources>

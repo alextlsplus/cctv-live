@@ -1,0 +1,66 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      # 让 latest-debug 标签始终指向本次构建的提交
+      - name: Move latest-debug tag
+        run: |
+          git tag -f latest-debug
+          git push -f origin latest-debug
+
+      - name: Publish to latest-debug pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-debug
+          name: 最新调试版 (latest-debug)
+          prerelease: true
+          make_latest: false
+          # softprops/action-gh-release@v2 中「覆盖同名附件」的输入名为 overwrite_files
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: app/build/outputs/apk/debug/app-debug.apk
+          body: |
+            由 GitHub Actions 自动构建，每次推送到 main 都会覆盖此版本。
+
+            - 构建编号：#${{ github.run_number }}
+            - 提交：${{ github.sha }}
+
+            在手机 / 电视浏览器中直接点击下方 **app-debug.apk** 即可下载安装（已固定调试签名，可覆盖升级）。

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 频道 / 订阅名是否优先显示 name_en -->
+    <bool name="prefer_english_names">true</bool>
+</resources>

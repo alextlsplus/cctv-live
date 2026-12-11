@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="status_bar_height">36dp</dimen>
+    <dimen name="chip_height">28dp</dimen>
+    <dimen name="drawer_width">248dp</dimen>
+    <dimen name="focus_stroke">2dp</dimen>
+</resources>

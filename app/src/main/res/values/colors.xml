@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_deep">#12161F</color>
+    <color name="bg_panel">#E612161F</color>
+    <color name="bg_bar">#B312161F</color>
+    <color name="bg_card">#F21A2130</color>
+    <color name="bg_item">#1FFFFFFF</color>
+    <color name="bg_item_active">#33C89B3C</color>
+    <color name="text_primary">#F2F4F8</color>
+    <color name="text_secondary">#A9B1C1</color>
+    <color name="text_disabled">#6B7385</color>
+    <color name="gold">#C89B3C</color>
+    <color name="gold_dark">#8C6A22</color>
+    <color name="danger">#D9695F</color>
+    <color name="divider">#26FFFFFF</color>
+    <color name="black">#000000</color>
+</resources>
