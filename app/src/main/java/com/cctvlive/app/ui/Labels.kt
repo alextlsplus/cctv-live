@@ -1,6 +1,8 @@
 package com.cctvlive.app.ui
 
+import android.app.Activity
 import android.content.Context
+import android.content.pm.ActivityInfo
 import com.cctvlive.app.R
 import com.cctvlive.app.data.model.ChannelConfig
 import com.cctvlive.app.data.model.SourceKind
@@ -33,5 +35,15 @@ object Labels {
         if (source.ordinal > 1) label += " #${source.ordinal}"
         if (source.isProxied) label += " " + context.getString(R.string.suffix_boost)
         return label
+    }
+}
+
+/**
+ * 手机（最小宽度 < 600dp）锁定横屏；平板不锁定方向。
+ * 新版 Android 在大屏设备上会忽略方向锁定并把应用缩成一块贴在屏幕顶部，所以平板改由应用自己适配竖屏。
+ */
+fun Activity.applyOrientationPolicy() {
+    if (resources.configuration.smallestScreenWidthDp < 600) {
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
 }

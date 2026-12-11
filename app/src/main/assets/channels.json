@@ -1,5 +1,5 @@
 {
-  "version": 2026121102,
+  "version": 2026121103,
   "updated_at": "2026-12-11",
   "global_config": {
     "default_user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -10,6 +10,12 @@
         "name_en": "IPv6 Backbone (Overseas)",
         "url": "https://live.fanmingming.com/tv/m3u/ipv6.m3u",
         "weight": 1.2
+      },
+      {
+        "name": "IPv4 聚合源 (自动测速)",
+        "name_en": "IPv4 Aggregated",
+        "url": "https://cdn.jsdelivr.net/gh/Guovin/iptv-api@gd/output/ipv4/result.m3u",
+        "weight": 1.1
       },
       {
         "name": "iptv-org 中国大陆源 (jsDelivr 加速)",

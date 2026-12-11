@@ -16,6 +16,7 @@
     <string name="btn_net_settings">网络/配置设置</string>
     <string name="status_timeout">超时/不可用</string>
     <string name="status_failed">失效</string>
+    <string name="status_not_live">未开播</string>
     <string name="status_testing">测速中…</string>
     <string name="status_pending">待测</string>
     <string name="source_youtube">YouTube 官方源</string>

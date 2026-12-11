@@ -36,7 +36,6 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
             android:exported="true"
             android:launchMode="singleTask"
-            android:screenOrientation="sensorLandscape"
             android:theme="@style/Theme.CCTVLive.Player">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -52,7 +51,6 @@
             android:name=".ui.SettingsActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:exported="false"
-            android:screenOrientation="sensorLandscape"
             android:windowSoftInputMode="adjustResize|stateHidden" />
 
         <!-- AppCompat 应用内语言：API 33 以下由 AppCompat 自动持久化所选语言 -->

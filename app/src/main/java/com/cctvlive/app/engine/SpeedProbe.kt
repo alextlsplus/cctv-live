@@ -26,7 +26,7 @@ import kotlin.coroutines.resume
  */
 object SpeedProbe {
     private const val HTTP_TIMEOUT_MS = 8_000L
-    private const val YOUTUBE_TIMEOUT_MS = 12_000L
+    private const val YOUTUBE_TIMEOUT_MS = 25_000L
     private const val SAMPLE_MAX_BYTES = 1024 * 1024L
     private const val SAMPLE_MAX_MS = 3_000L
     private const val PLAYLIST_MAX_BYTES = 512 * 1024L
@@ -79,6 +79,7 @@ object SpeedProbe {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
+                android.util.Log.w("CCTV", "youtube probe failed: ${source.url}", e)
                 ProbeResult(status = ProbeStatus.FAILED, error = e.message ?: e.javaClass.simpleName)
             }
         }

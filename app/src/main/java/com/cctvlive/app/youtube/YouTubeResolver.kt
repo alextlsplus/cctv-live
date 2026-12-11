@@ -17,6 +17,8 @@ import java.util.concurrent.ConcurrentHashMap
  * 解析结果带时效令牌（约 6 小时），缓存 4 小时；播放遇到 403 时以 force=true 重新解析。
  */
 object YouTubeResolver {
+    /** 频道当前没有在直播（界面据此显示「未开播」而不是「失效」） */
+    const val NOT_LIVE = "channel is not live"
     private const val CACHE_TTL_MS = 4 * 60 * 60 * 1000L
 
     private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
@@ -83,7 +85,7 @@ object YouTubeResolver {
                 val html = response.body?.string().orEmpty()
                 CANONICAL.find(html)?.groupValues?.get(1)
                     ?: OG_URL.find(html)?.groupValues?.get(1)
-                    ?: throw IOException("channel is not live")
+                    ?: throw IOException(NOT_LIVE)
             }
         }
     }

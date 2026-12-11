@@ -108,5 +108,5 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0")
     implementation("org.conscrypt:conscrypt-android:2.10.0")
 
-    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.24.5")
+    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.26.5")
 }

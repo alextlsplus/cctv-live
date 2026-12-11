@@ -10,6 +10,7 @@ import android.view.GestureDetector
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -26,6 +27,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.cctvlive.app.BuildConfig
 import com.cctvlive.app.R
 import com.cctvlive.app.data.model.ProbeStatus
+import com.cctvlive.app.youtube.YouTubeResolver
 import com.cctvlive.app.data.model.SourceState
 import com.cctvlive.app.databinding.ActivityMainBinding
 import kotlinx.coroutines.launch
@@ -54,6 +56,8 @@ class MainActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        applyOrientationPolicy()
+        binding.container.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ -> fitStage(r - l, b - t) }
         enterImmersive()
 
         channelAdapter = ChannelAdapter { index ->
@@ -122,6 +126,17 @@ class MainActivity : AppCompatActivity() {
         if (hasFocus) enterImmersive()
     }
 
+    /** 竖屏（平板等不锁定横屏的设备）：舞台按 16:9 垂直居中，而不是贴在屏幕顶部；横屏铺满。 */
+    private fun fitStage(width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        val target = if (height > width) width * 9 / 16 else ViewGroup.LayoutParams.MATCH_PARENT
+        val lp = binding.stage.layoutParams
+        if (lp.height != target) {
+            lp.height = target
+            binding.stage.post { binding.stage.layoutParams = lp }
+        }
+    }
+
     private fun enterImmersive() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, binding.root).apply {
@@ -184,7 +199,7 @@ class MainActivity : AppCompatActivity() {
             if (showCard && !drawerOpen) {
                 binding.btnRetry.requestFocus()
             } else if (!showCard && !drawerOpen) {
-                binding.root.requestFocus()
+                binding.stage.requestFocus()
             }
         }
 
@@ -210,6 +225,7 @@ class MainActivity : AppCompatActivity() {
             state.playFailed -> getString(R.string.status_failed)
             state.probe.status == ProbeStatus.OK -> formatSpeed(state.probe.speedKBps)
             state.probe.status == ProbeStatus.TIMEOUT -> getString(R.string.status_timeout)
+            state.probe.error == YouTubeResolver.NOT_LIVE -> getString(R.string.status_not_live)
             state.probe.status == ProbeStatus.FAILED -> getString(R.string.status_failed)
             state.probe.status == ProbeStatus.TESTING -> getString(R.string.status_testing)
             else -> getString(R.string.status_pending)
@@ -297,7 +313,7 @@ class MainActivity : AppCompatActivity() {
         binding.drawer.animate().cancel()
         binding.drawer.isVisible = false
         binding.scrim.isVisible = false
-        if (binding.noSourceCard.isVisible) binding.btnRetry.requestFocus() else binding.root.requestFocus()
+        if (binding.noSourceCard.isVisible) binding.btnRetry.requestFocus() else binding.stage.requestFocus()
         showBar()
     }
 

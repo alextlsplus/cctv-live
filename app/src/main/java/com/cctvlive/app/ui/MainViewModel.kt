@@ -2,6 +2,7 @@ package com.cctvlive.app.ui
 
 import android.app.Application
 import android.os.SystemClock
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.PlaybackException
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -99,6 +101,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
     private var lastYoutubeRenewAt = 0L
     private val speedWindow = ArrayDeque<PlayerController.Sample>()
     private val switchedAway = HashSet<String>()
+    /** 等待 YouTube 解析期间临时起播的线路；非空表示解析成功后可自动升级到 YouTube */
+    private var interimKey: String? = null
 
     init {
         val config = repo.config.value
@@ -149,7 +153,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
     }
 
     private suspend fun detectRegion() {
-        val result = RegionDetector.detect() ?: return
+        val result = RegionDetector.detect()
+        Log.i(TAG, "region detect: mainland=$result (previous=$detectedMainland, mode=${settings.regionMode})")
+        result ?: return
         if (result == detectedMainland) return
         val before = isMainland()
         detectedMainland = result
@@ -211,6 +217,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
             return
         }
         switchedAway.clear()
+        interimKey = null
         startPlayback(next.source.key)
         _events.tryEmit(UiEvent.ShowBar)
     }
@@ -221,6 +228,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
         val target = s.sources.firstOrNull { it.source.key == key } ?: return
         if (key == s.currentKey && s.phase != Phase.NO_SOURCE) return
         switchedAway.clear()
+        interimKey = null
         if (target.usable) {
             startPlayback(key)
             return
@@ -334,18 +342,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
             return
         }
         var started = false
+        interimKey = null
         coroutineScope {
-            for (source in sources) {
+            val youtube = sources.filter { it.kind == SourceKind.YOUTUBE }
+            val others = sources.filter { it.kind != SourceKind.YOUTUBE }.map { source -> launch { probeOne(source) } }
+            for (source in youtube) {
                 launch {
                     val result = probeOne(source)
-                    // 可用的 YouTube 官方流拥有最高优先级：解析成功立即起播，不必等其余线路测完
-                    if (!started && source.kind == SourceKind.YOUTUBE && result.ok) {
+                    if (!result.ok) return@launch
+                    // 可用的 YouTube 官方流拥有最高优先级：解析成功立即起播，不必等其余线路测完；
+                    // 若此前已用其他线路临时起播且用户没有手动换过线路，则升级到 YouTube
+                    val upgrade = started && interimKey != null && _state.value.currentKey == interimKey
+                    if (!started || upgrade) {
                         started = true
+                        interimKey = null
                         startPlayback(source.key)
+                        if (upgrade) _events.tryEmit(UiEvent.ShowBar)
+                    }
+                }
+            }
+            // YouTube 首次解析可能要 10 秒以上：其余线路测完后先用最优的一条起播，不让用户干等
+            if (youtube.isNotEmpty() && others.isNotEmpty()) {
+                launch {
+                    others.joinAll()
+                    if (!started) {
+                        val best = SourceSelector.pickBest(_state.value.sources.filter { it.source.kind != SourceKind.YOUTUBE })
+                        if (best != null) {
+                            started = true
+                            interimKey = best.source.key
+                            startPlayback(best.source.key)
+                        }
                     }
                 }
             }
         }
+        interimKey = null
         if (!started) {
             val best = SourceSelector.pickBest(_state.value.sources)
             if (best != null) {
@@ -364,7 +395,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
 
     private suspend fun probeOne(source: StreamSource): ProbeResult = probeLimiter.withPermit {
         setProbe(source.key, ProbeResult(ProbeStatus.TESTING))
+        val startedAt = SystemClock.elapsedRealtime()
         val result = SpeedProbe.probe(source)
+        Log.i(TAG, "probe ${source.kind} proxied=${source.isProxied} ${result.status} http=${result.httpCode} " +
+            "${result.speedKBps.toInt()}KB/s ttfb=${result.ttfbMs}ms took=${SystemClock.elapsedRealtime() - startedAt}ms " +
+            "err=${result.error} url=${source.url}")
         setProbe(source.key, result)
         result
     }
@@ -407,6 +442,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
 
     override fun onFatalError(error: PlaybackException, httpCode: Int) {
         val current = _state.value.current ?: return
+        Log.w(TAG, "playback error http=$httpCode ${error.errorCodeName} url=${current.source.url}", error)
         val now = SystemClock.elapsedRealtime()
         // YouTube 时效令牌过期（约 6 小时）：后台重新解析最新 m3u8 并无缝续播
         if (current.source.kind == SourceKind.YOUTUBE &&
@@ -540,6 +576,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
     }
 
     companion object {
+        private const val TAG = "CCTV"
         private const val MAX_PARALLEL_PROBES = 8
         private const val ZAP_DEBOUNCE_MS = 350L
         private const val CONNECT_TIMEOUT_MS = 12_000L

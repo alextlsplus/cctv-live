@@ -17,6 +17,7 @@
     <string name="btn_net_settings">Settings</string>
     <string name="status_timeout">Unavailable</string>
     <string name="status_failed">Failed</string>
+    <string name="status_not_live">Not live now</string>
     <string name="status_testing">Testing…</string>
     <string name="status_pending">Queued</string>
     <string name="source_youtube">YouTube Official</string>
