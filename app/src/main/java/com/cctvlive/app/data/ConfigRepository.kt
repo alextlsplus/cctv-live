@@ -3,6 +3,7 @@ package com.cctvlive.app.data
 import android.content.Context
 import com.cctvlive.app.data.model.M3uEntry
 import com.cctvlive.app.data.model.RemoteConfig
+import com.cctvlive.app.engine.SourceSelector
 import com.cctvlive.app.net.Http
 import com.cctvlive.app.net.await
 import com.google.gson.Gson
@@ -141,8 +142,8 @@ class ConfigRepository(context: Context, private val settingsStore: SettingsStor
 
     private fun allSubscriptions(): List<Sub> {
         val raw = ArrayList<Sub>()
-        // 用户自定义订阅优先级略高于内置订阅
-        settingsStore.load().customSubscriptions().forEach { (name, url) -> raw += Sub(name, null, 0, url, 1.1) }
+        // 用户自定义订阅是首选线路：只要够播就优先于内置订阅（见 SourceSelector.PREFERRED_WEIGHT）
+        settingsStore.load().customSubscriptions().forEach { (name, url) -> raw += Sub(name, null, 0, url, SourceSelector.USER_SUBSCRIPTION_WEIGHT) }
         _config.value.subscriptions.forEach { sub ->
             raw += Sub(sub.name?.trim().orEmpty(), sub.nameEn?.trim()?.takeIf { it.isNotEmpty() }, 0, sub.url!!.trim(), sub.weight ?: 1.0)
         }

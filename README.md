@@ -176,3 +176,7 @@ app/src/main/java/com/cctvlive/app/
 
 应用启动时以及运行中每 30 分钟检查一次远程 `channels.json`，版本号更大时自动更新线路并重新拉取订阅，不打断正在正常播放的线路。配合上面的“线路自动检测”，固定线路每天更新后无需重新装包。
 
+
+## 家庭 IPTV 转发（自用）
+
+把国内家里的运营商 IPTV 转成 HTTP 地址，填进「自定义 M3U 订阅」即可在应用里观看。自己填的订阅是首选线路，测速通过就优先于内置公开线路。搭建步骤见 [docs/home-iptv-relay.md](docs/home-iptv-relay.md)。
