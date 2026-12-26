@@ -1,6 +1,6 @@
 {
-  "version": 2026122501,
-  "updated_at": "2026-12-25",
+  "version": 2026122601,
+  "updated_at": "2026-12-26",
   "global_config": {
     "default_user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     "default_referer": "https://tv.cctv.com/",
@@ -165,8 +165,7 @@
       "youtube_url": "https://www.youtube.com/@CCTV13/live",
       "custom_streams": [
         { "name": "Auto #1", "url": "http://74.91.26.218:82/live/cctv13hd.m3u8", "weight": 1.2, "auto": true },
-        { "name": "Auto #2", "url": "http://63.141.230.178:82/gslb/zbdq5.m3u8?id=cctv13hd", "weight": 1.2, "auto": true },
-        { "name": "Auto #3", "url": "http://38.75.136.137:98/gslb/dsdqbv/cctv13hd.m3u8?auth=test20251009", "weight": 1.2, "auto": true }
+        { "name": "Auto #2", "url": "http://38.75.136.137:98/gslb/dsdqbv/cctv13hd.m3u8?auth=test20251009", "weight": 1.2, "auto": true }
       ]
     },
     {
