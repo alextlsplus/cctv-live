@@ -11,3 +11,4 @@ captures/
 *.keystore
 !keystore/debug.keystore
 .DS_Store
+dist/

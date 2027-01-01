@@ -1,6 +1,6 @@
 {
-  "version": 2026122701,
-  "updated_at": "2026-12-27",
+  "version": 2027010101,
+  "updated_at": "2027-01-01",
   "global_config": {
     "default_user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     "default_referer": "https://tv.cctv.com/",
@@ -46,6 +46,7 @@
       "name_en": "CCTV-1 General",
       "aliases": ["CCTV1", "CCTV-1", "CCTV1综合", "CCTV-1综合", "CCTV1HD", "CCTV-1 HD"],
       "youtube_url": "https://www.youtube.com/@CCTV/live",
+      "official_page": "https://tv.cctv.com/live/cctv1/",
       "custom_streams": []
     },
     {
@@ -55,6 +56,7 @@
       "name_en": "CCTV-2 Finance",
       "aliases": ["CCTV2", "CCTV-2", "CCTV2财经", "CCTV-2财经", "CCTV2HD", "CCTV-2 HD"],
       "youtube_url": null,
+      "official_page": "https://tv.cctv.com/live/cctv2/",
       "custom_streams": []
     },
     {
@@ -64,6 +66,7 @@
       "name_en": "CCTV-3 Variety",
       "aliases": ["CCTV3", "CCTV-3", "CCTV3综艺", "CCTV-3综艺", "CCTV3HD", "CCTV-3 HD"],
       "youtube_url": null,
+      "official_page": "https://tv.cctv.com/live/cctv3/",
       "custom_streams": []
     },
     {
@@ -73,6 +76,7 @@
       "name_en": "CCTV-4 International",
       "aliases": ["CCTV4", "CCTV-4", "CCTV4中文国际", "CCTV-4中文国际", "CCTV4亚洲", "CCTV-4 亚洲"],
       "youtube_url": "https://www.youtube.com/@CCTV4/live",
+      "official_page": "https://tv.cctv.com/live/cctv4/",
       "custom_streams": []
     },
     {
@@ -82,6 +86,7 @@
       "name_en": "CCTV-5 Sports",
       "aliases": ["CCTV5", "CCTV-5", "CCTV5体育", "CCTV-5体育", "CCTV5HD", "CCTV-5 HD"],
       "youtube_url": null,
+      "official_page": "https://tv.cctv.com/live/cctv5/",
       "custom_streams": []
     },
     {
@@ -91,6 +96,7 @@
       "name_en": "CCTV-5+ Sports Events",
       "aliases": ["CCTV5+", "CCTV-5+", "CCTV5PLUS", "CCTV-5+体育赛事", "CCTV5+HD"],
       "youtube_url": null,
+      "official_page": "https://tv.cctv.com/live/cctv5plus/",
       "custom_streams": []
     },
     {
@@ -100,6 +106,7 @@
       "name_en": "CCTV-6 Movies",
       "aliases": ["CCTV6", "CCTV-6", "CCTV6电影", "CCTV-6电影", "CCTV6HD", "CCTV-6 HD"],
       "youtube_url": null,
+      "official_page": "https://tv.cctv.com/live/cctv6/",
       "custom_streams": []
     },
     {
@@ -109,6 +116,7 @@
       "name_en": "CCTV-7 Military",
       "aliases": ["CCTV7", "CCTV-7", "CCTV7国防军事", "CCTV-7国防军事", "CCTV7军事", "CCTV7HD"],
       "youtube_url": null,
+      "official_page": "https://tv.cctv.com/live/cctv7/",
       "custom_streams": []
     },
     {
@@ -118,6 +126,7 @@
       "name_en": "CCTV-8 TV Drama",
       "aliases": ["CCTV8", "CCTV-8", "CCTV8电视剧", "CCTV-8电视剧", "CCTV8HD", "CCTV-8 HD"],
       "youtube_url": null,
+      "official_page": "https://tv.cctv.com/live/cctv8/",
       "custom_streams": []
     },
     {
@@ -127,6 +136,7 @@
       "name_en": "CCTV-9 Documentary",
       "aliases": ["CCTV9", "CCTV-9", "CCTV9纪录", "CCTV-9纪录", "CCTV9HD", "CCTV-9 HD"],
       "youtube_url": "https://www.youtube.com/@CCTV9/live",
+      "official_page": "https://tv.cctv.com/live/cctvjilu/",
       "custom_streams": []
     },
     {
@@ -136,6 +146,7 @@
       "name_en": "CCTV-10 Science",
       "aliases": ["CCTV10", "CCTV-10", "CCTV10科教", "CCTV-10科教", "CCTV10HD", "CCTV-10 HD"],
       "youtube_url": null,
+      "official_page": "https://tv.cctv.com/live/cctv10/",
       "custom_streams": []
     },
     {
@@ -145,6 +156,7 @@
       "name_en": "CCTV-11 Opera",
       "aliases": ["CCTV11", "CCTV-11", "CCTV11戏曲", "CCTV-11戏曲", "CCTV11HD", "CCTV-11 HD"],
       "youtube_url": null,
+      "official_page": "https://tv.cctv.com/live/cctv11/",
       "custom_streams": []
     },
     {
@@ -154,6 +166,7 @@
       "name_en": "CCTV-12 Society & Law",
       "aliases": ["CCTV12", "CCTV-12", "CCTV12社会与法", "CCTV-12社会与法", "CCTV12HD", "CCTV-12 HD"],
       "youtube_url": null,
+      "official_page": "https://tv.cctv.com/live/cctv12/",
       "custom_streams": []
     },
     {
@@ -163,6 +176,7 @@
       "name_en": "CCTV-13 News",
       "aliases": ["CCTV13", "CCTV-13", "CCTV13新闻", "CCTV-13新闻", "CCTV13HD", "CCTV-13 HD"],
       "youtube_url": "https://www.youtube.com/@CCTV13/live",
+      "official_page": "https://tv.cctv.com/live/cctv13/",
       "custom_streams": [
         { "name": "Auto #1", "url": "http://74.91.26.218:82/live/cctv13hd.m3u8", "weight": 1.2, "auto": true },
         { "name": "Auto #2", "url": "http://38.75.136.137:98/gslb/dsdqbv/cctv13hd.m3u8?auth=test20251009", "weight": 1.2, "auto": true },
@@ -176,6 +190,7 @@
       "name_en": "CCTV-14 Children",
       "aliases": ["CCTV14", "CCTV-14", "CCTV14少儿", "CCTV-14少儿", "CCTV少儿", "CCTV14HD", "CCTV-14 HD"],
       "youtube_url": null,
+      "official_page": "https://tv.cctv.com/live/cctvchild/",
       "custom_streams": []
     },
     {
@@ -185,6 +200,7 @@
       "name_en": "CCTV-15 Music",
       "aliases": ["CCTV15", "CCTV-15", "CCTV15音乐", "CCTV-15音乐", "CCTV15HD", "CCTV-15 HD"],
       "youtube_url": null,
+      "official_page": "https://tv.cctv.com/live/cctv15/",
       "custom_streams": []
     },
     {

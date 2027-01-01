@@ -43,6 +43,8 @@ data class ChannelConfig(
     @SerializedName("name_en") val nameEn: String? = null,
     @SerializedName("aliases") val aliases: List<String?>? = null,
     @SerializedName("youtube_url") val youtubeUrl: String? = null,
+    /** 央视网官方直播页地址；非空时生成「央视官网」线路，由应用内的官方网页播放器播放 */
+    @SerializedName("official_page") val officialPage: String? = null,
     @SerializedName("custom_streams") val customStreams: List<CustomStream?>? = null
 ) {
     val safeId: String get() = id.orEmpty()
@@ -84,7 +86,7 @@ data class M3uEntry(
     val referer: String? = null
 )
 
-enum class SourceKind { YOUTUBE, CUSTOM, M3U }
+enum class SourceKind { YOUTUBE, WEB, CUSTOM, M3U }
 
 /** 参与测速 / 播放的一条候选线路。 */
 data class StreamSource(

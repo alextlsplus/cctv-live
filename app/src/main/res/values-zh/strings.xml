@@ -20,6 +20,8 @@
     <string name="status_testing">测速中…</string>
     <string name="status_pending">待测</string>
     <string name="source_youtube">YouTube 官方源</string>
+    <string name="source_official_web">央视官网</string>
+    <string name="status_ready">可用</string>
     <string name="auto_switch_low_speed">网速过低，已自动切换到 %1$s</string>
     <string name="auto_switch_stall">缓冲卡顿，已自动切换到 %1$s</string>
     <string name="auto_switch_error">线路异常，已自动切换到 %1$s</string>

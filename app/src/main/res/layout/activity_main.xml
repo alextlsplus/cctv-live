@@ -32,6 +32,20 @@
         app:surface_type="surface_view"
         app:use_controller="false" />
 
+    <!-- 「央视官网」线路的网页播放器容器：不可获得焦点，按键与触摸仍由上层统一处理 -->
+    <FrameLayout
+        android:id="@+id/webHost"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@color/black"
+        android:descendantFocusability="blocksDescendants"
+        android:focusable="false"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <!-- 透明触摸层：单击显隐状态栏、双击开抽屉、上下滑换台、左右滑切源 -->
     <View
         android:id="@+id/touchLayer"

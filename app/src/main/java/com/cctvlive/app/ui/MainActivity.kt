@@ -29,6 +29,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.cctvlive.app.BuildConfig
 import com.cctvlive.app.R
 import com.cctvlive.app.data.model.ProbeStatus
+import com.cctvlive.app.data.model.SourceKind
+import com.cctvlive.app.player.WebStage
 import com.cctvlive.app.youtube.YouTubeResolver
 import com.cctvlive.app.data.model.SourceState
 import com.cctvlive.app.databinding.ActivityMainBinding
@@ -49,6 +51,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var channelAdapter: ChannelAdapter
     private lateinit var chipAdapter: SourceChipAdapter
+    private lateinit var webStage: WebStage
 
     private var lastState: UiState? = null
     private var lastBackAt = 0L
@@ -60,6 +63,7 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         applyOrientationPolicy()
+        webStage = WebStage(binding.webHost, viewModel)
         binding.container.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ -> fitStage(r - l, b - t) }
         enterImmersive()
 
@@ -103,6 +107,7 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         viewModel.attach(binding.playerView)
         viewModel.setForeground(true)
+        webStage.setForeground(true)
         showBar()
     }
 
@@ -116,6 +121,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         // 语言切换等配置变更引起的重建不暂停播放，保持当前频道连续
         if (!isChangingConfigurations) viewModel.setForeground(false)
+        webStage.setForeground(false)
         super.onStop()
     }
 
@@ -133,6 +139,7 @@ class MainActivity : AppCompatActivity() {
         updateDialog?.dismiss()
         updateDialog = null
         handler.removeCallbacksAndMessages(null)
+        webStage.destroy()
         viewModel.attach(null)
         super.onDestroy()
     }
@@ -172,6 +179,9 @@ class MainActivity : AppCompatActivity() {
         if (previous?.configVersion != state.configVersion) {
             binding.tvAbout.text = getString(R.string.about_fmt, BuildConfig.VERSION_NAME, state.configVersion)
         }
+
+        // 央视官网线路：加载 / 卸载官方直播页
+        webStage.show(state.webUrl, state.webSession)
 
         // 台标 OSD：换台时显示 4 秒，非正常播放阶段常驻
         binding.tvOsdNumber.text = channel?.safeNumber.orEmpty()
@@ -226,7 +236,7 @@ class MainActivity : AppCompatActivity() {
             else -> getString(R.string.probing)
         }
         binding.tvCurrentSpeed.text = when {
-            current == null -> ""
+            current == null || current.source.kind == SourceKind.WEB -> ""
             state.phase == Phase.PLAYING || state.speedKBps > 0 -> formatSpeed(state.speedKBps)
             else -> ""
         }
@@ -239,6 +249,7 @@ class MainActivity : AppCompatActivity() {
         val name = Labels.source(this, state.source)
         val suffix = when {
             state.playFailed -> getString(R.string.status_failed)
+            state.probe.status == ProbeStatus.OK && state.source.kind == SourceKind.WEB -> getString(R.string.status_ready)
             state.probe.status == ProbeStatus.OK -> formatSpeed(state.probe.speedKBps)
             state.probe.status == ProbeStatus.TIMEOUT -> getString(R.string.status_timeout)
             state.probe.error == YouTubeResolver.NOT_LIVE -> getString(R.string.status_not_live)

@@ -6,9 +6,13 @@ import com.cctvlive.app.data.model.ProbeStatus
 import com.cctvlive.app.data.model.SourceKind
 import com.cctvlive.app.data.model.StreamSource
 import com.cctvlive.app.net.Http
+import com.cctvlive.app.net.await
+import com.cctvlive.app.player.WebStage
 import com.cctvlive.app.youtube.NewPipeDownloader
 import com.cctvlive.app.youtube.YouTubeResolver
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
@@ -62,7 +66,37 @@ object SpeedProbe {
     }
 
     suspend fun probe(source: StreamSource): ProbeResult =
-        if (source.kind == SourceKind.YOUTUBE) probeYouTube(source) else probeHttp(source.url, source.userAgent, source.referer)
+        when (source.kind) {
+            SourceKind.YOUTUBE -> probeYouTube(source)
+            SourceKind.WEB -> probeWeb(source)
+            else -> probeHttp(source.url, source.userAgent, source.referer)
+        }
+
+    /** 央视官网线路：视频由官方网页播放器自己取流，这里只确认直播页能打开。 */
+    private suspend fun probeWeb(source: StreamSource): ProbeResult {
+        val url = source.url.toHttpUrlOrNull() ?: return failed(0, 0, "bad url")
+        val startedAt = SystemClock.elapsedRealtime()
+        val result = withTimeoutOrNull(HTTP_TIMEOUT_MS) {
+            try {
+                // 关闭响应体会读网络，必须离开主线程
+                withContext(Dispatchers.IO) {
+                Http.client().newCall(request(url, WebStage.USER_AGENT, null)).await().use { response ->
+                    val ttfb = SystemClock.elapsedRealtime() - startedAt
+                    if (response.isSuccessful) {
+                        ProbeResult(ProbeStatus.OK, ttfbMs = ttfb, httpCode = response.code, playUrl = source.url, isHls = false)
+                    } else {
+                        failed(response.code, ttfb, "http ${response.code}")
+                    }
+                }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                ProbeResult(status = ProbeStatus.FAILED, error = e.message ?: e.javaClass.simpleName)
+            }
+        }
+        return result ?: ProbeResult(status = ProbeStatus.TIMEOUT, error = "timeout")
+    }
 
     /** YouTube：先原生解析 hlsManifestUrl，再对解析结果做一次真实测速确认可播。 */
     private suspend fun probeYouTube(source: StreamSource): ProbeResult {

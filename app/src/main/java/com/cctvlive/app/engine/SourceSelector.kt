@@ -41,6 +41,9 @@ object SourceSelector {
             !it.source.isProxied && it.source.weight >= PREFERRED_WEIGHT && it.probe.speedKBps >= PREFERRED_MIN_SPEED_KBPS
         }.maxByOrNull { it.probe.speedKBps }?.let { return it }
 
+        // 1.6) 央视官网线路：排在公开订阅之前
+        usable.firstOrNull { it.source.kind == SourceKind.WEB }?.let { return it }
+
         val direct = usable.filter { !it.source.isProxied }
         val proxied = usable.filter { it.source.isProxied }
         val bestHealthyDirect = direct.filter(::isHealthyDirect).maxByOrNull(::score)

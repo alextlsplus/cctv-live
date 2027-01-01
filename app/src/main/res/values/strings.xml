@@ -21,6 +21,8 @@
     <string name="status_testing">Testing…</string>
     <string name="status_pending">Queued</string>
     <string name="source_youtube">YouTube Official</string>
+    <string name="source_official_web">CCTV Official</string>
+    <string name="status_ready">Ready</string>
     <string name="suffix_boost">[Boost]</string>
     <string name="source_custom_n">Custom %1$d</string>
     <string name="source_sub_n">Playlist %1$d</string>

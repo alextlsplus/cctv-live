@@ -23,6 +23,7 @@ object Labels {
     fun source(context: Context, source: StreamSource?): String {
         source ?: return ""
         if (source.kind == SourceKind.YOUTUBE) return context.getString(R.string.source_youtube)
+        if (source.kind == SourceKind.WEB) return context.getString(R.string.source_official_web)
 
         val english = preferEnglish(context)
         var label = (if (english) source.nameEn?.takeIf { it.isNotBlank() } else null) ?: source.name

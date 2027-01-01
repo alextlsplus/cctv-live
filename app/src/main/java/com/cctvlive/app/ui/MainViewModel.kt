@@ -26,6 +26,7 @@ import com.cctvlive.app.update.AppUpdater
 import com.cctvlive.app.update.ReadyUpdate
 import com.cctvlive.app.update.UpdateResult
 import com.cctvlive.app.player.PlayerController
+import com.cctvlive.app.player.WebStage
 import com.cctvlive.app.youtube.NewPipeDownloader
 import com.cctvlive.app.youtube.YouTubeResolver
 import kotlinx.coroutines.Job
@@ -53,11 +54,19 @@ data class UiState(
     val phase: Phase = Phase.PROBING,
     /** 当前线路实时下载速率 KB/s */
     val speedKBps: Double = 0.0,
-    val configVersion: Long = 0
+    val configVersion: Long = 0,
+    /** 每次开始播放「央视官网」线路加一，界面据此（重新）加载官方直播页 */
+    val webSession: Int = 0
 ) {
     val channel: ChannelConfig? get() = channels.getOrNull(currentIndex)
     val current: SourceState? get() = sources.firstOrNull { it.source.key == currentKey }
     val probeDone: Int get() = sources.count { it.probe.done }
+
+    /** 当前正在用「央视官网」线路时为官方直播页地址，否则为 null */
+    val webUrl: String?
+        get() = current?.source
+            ?.takeIf { it.kind == SourceKind.WEB && (phase == Phase.CONNECTING || phase == Phase.PLAYING) }
+            ?.url
 }
 
 sealed class UiEvent {
@@ -71,7 +80,7 @@ sealed class UiEvent {
  * 调度核心：频道切换 → 重建候选线路 → 双轨并发测速 → 智能择优 → 播放期监控与自动切源。
  * 所有状态变更都发生在主线程（viewModelScope 默认 Dispatchers.Main）。
  */
-class MainViewModel(application: Application) : AndroidViewModel(application), PlayerController.Callback {
+class MainViewModel(application: Application) : AndroidViewModel(application), PlayerController.Callback, WebStage.Callback {
 
     private val app = application as App
     private val repo = app.configRepository
@@ -112,6 +121,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
     private val switchedAway = HashSet<String>()
     /** 等待 YouTube 解析期间临时起播的线路；非空表示解析成功后可自动升级到 YouTube */
     private var interimKey: String? = null
+
+    // 「央视官网」线路
+    private val webSupported = WebStage.supported(application)
+    private var lastWebAdvanceAt = 0L
+    private var webStartFailures = 0
+    private var webEverPlayed = false
+    /** 本次运行中官网线路连续起播失败：之后不再尝试，避免每次换台都白等 */
+    private var webDisabled = false
+    /** 官方播放器提示当前地区不可播放的频道 */
+    private val webBlockedChannels = HashSet<String>()
 
     init {
         val config = repo.config.value
@@ -215,6 +234,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
             bufferingTicks = 0
             lowSpeedTicks = 0
             lastSwitchAt = SystemClock.elapsedRealtime()
+            lastWebAdvanceAt = lastSwitchAt + WEB_RELOAD_GRACE_MS
         }
     }
 
@@ -316,7 +336,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
             repo.config.value.globalConfig,
             repo.m3uIndex.value[channel.safeId].orEmpty(),
             settings,
-            mainland = isMainland()
+            mainland = isMainland(),
+            webEnabled = webSupported && !webDisabled && channel.safeId !in webBlockedChannels
         )
     }
 
@@ -451,7 +472,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
         val now = SystemClock.elapsedRealtime()
         lastSwitchAt = now
         connectStartedAt = now
-        update { it.copy(currentKey = key, phase = Phase.CONNECTING, speedKBps = 0.0) }
+        val isWeb = source.kind == SourceKind.WEB
+        update {
+            it.copy(
+                currentKey = key, phase = Phase.CONNECTING, speedKBps = 0.0,
+                webSession = if (isWeb) it.webSession + 1 else it.webSession
+            )
+        }
+        if (isWeb) {
+            // 官网线路由界面上的官方网页播放器播放：这里只停掉内置播放器并开始计时
+            controller.stop()
+            lastWebAdvanceAt = now
+            return
+        }
 
         val isYoutube = source.kind == SourceKind.YOUTUBE
         controller.play(
@@ -465,6 +498,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
     // ------------------------------------------------------------------ 播放器回调
 
     override fun onPlaying() {
+        if (_state.value.current?.source?.kind == SourceKind.WEB) return
         if (_state.value.phase == Phase.CONNECTING) {
             bufferingTicks = 0
             update { it.copy(phase = Phase.PLAYING) }
@@ -477,6 +511,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
 
     override fun onFatalError(error: PlaybackException, httpCode: Int) {
         val current = _state.value.current ?: return
+        if (current.source.kind == SourceKind.WEB) return
         Log.w(TAG, "playback error http=$httpCode ${error.errorCodeName} url=${current.source.url}", error)
         val now = SystemClock.elapsedRealtime()
         // YouTube 时效令牌过期（约 6 小时）：后台重新解析最新 m3u8 并无缝续播
@@ -545,6 +580,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
             // 仅是低速 / 卡顿且没有别的线路可换：留在当前线路继续尝试
             resetMonitor()
             lastSwitchAt = SystemClock.elapsedRealtime()
+            if (_state.value.current?.source?.kind == SourceKind.WEB) {
+                // 官网线路卡住：重新加载官方直播页
+                lastWebAdvanceAt = lastSwitchAt
+                update { it.copy(webSession = it.webSession + 1) }
+            }
         }
     }
 
@@ -567,7 +607,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
         while (true) {
             delay(1_000)
             val phase = _state.value.phase
-            if (!foreground || !controller.hasMedia || (phase != Phase.PLAYING && phase != Phase.CONNECTING)) continue
+            if (!foreground || (phase != Phase.PLAYING && phase != Phase.CONNECTING)) continue
+            if (_state.value.current?.source?.kind == SourceKind.WEB) {
+                monitorWeb(phase)
+                continue
+            }
+            if (!controller.hasMedia) continue
 
             val sample = controller.sample()
             speedWindow.addLast(sample)
@@ -610,6 +655,45 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
         }
     }
 
+    // ------------------------------------------------------------------ 央视官网线路
+
+    /** 官网线路的监控：迟迟出不了画面 → 换线路；播放中画面停住超过 15 秒 → 换线路或重新加载。 */
+    private fun monitorWeb(phase: Phase) {
+        val now = SystemClock.elapsedRealtime()
+        if (phase == Phase.CONNECTING) {
+            if (now - connectStartedAt > WEB_CONNECT_TIMEOUT_MS) {
+                Log.w(TAG, "official web line did not start in time")
+                if (!webEverPlayed && ++webStartFailures >= WEB_MAX_START_FAILURES) webDisabled = true
+                failover(R.string.auto_switch_error, markFailed = true)
+            }
+        } else if (now - lastWebAdvanceAt > WEB_STALL_MS && now - lastSwitchAt >= SWITCH_COOLDOWN_MS) {
+            failover(R.string.auto_switch_stall, markFailed = false)
+        }
+    }
+
+    override fun onWebState(playing: Boolean, blocked: Boolean) {
+        val s = _state.value
+        if (s.current?.source?.kind != SourceKind.WEB) return
+        if (blocked) {
+            Log.i(TAG, "official web line not available here for ${s.channel?.safeId}")
+            s.channel?.safeId?.let { webBlockedChannels += it }
+            failover(R.string.auto_switch_error, markFailed = true)
+            return
+        }
+        if (!playing) return
+        lastWebAdvanceAt = SystemClock.elapsedRealtime()
+        if (s.phase == Phase.CONNECTING) {
+            webEverPlayed = true
+            update { it.copy(phase = Phase.PLAYING) }
+        }
+    }
+
+    override fun onWebReloaded() {
+        val now = SystemClock.elapsedRealtime()
+        lastWebAdvanceAt = now + WEB_RELOAD_GRACE_MS
+        if (_state.value.phase == Phase.CONNECTING) connectStartedAt = now
+    }
+
     private inline fun update(block: (UiState) -> UiState) {
         _state.value = block(_state.value)
     }
@@ -633,5 +717,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
         private const val STALL_SECONDS = 4
         private const val HEALTHY_BUFFER_MS = 10_000L
         private const val YOUTUBE_RENEW_MIN_INTERVAL_MS = 60_000L
+        private const val WEB_CONNECT_TIMEOUT_MS = 35_000L
+        private const val WEB_STALL_MS = 15_000L
+        private const val WEB_RELOAD_GRACE_MS = 15_000L
+        private const val WEB_MAX_START_FAILURES = 2
     }
 }

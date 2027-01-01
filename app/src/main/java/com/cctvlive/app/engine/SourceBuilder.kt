@@ -37,7 +37,9 @@ object SourceBuilder {
         m3uEntries: List<M3uEntry>,
         settings: Settings,
         /** 中国大陆网络：不生成 YouTube 官方源，也不生成 [加速] 反代副本 */
-        mainland: Boolean = false
+        mainland: Boolean = false,
+        /** 是否生成「央视官网」线路（系统网页组件过旧或该频道在当前地区被限制时为 false） */
+        webEnabled: Boolean = true
     ): List<StreamSource> {
         val defaultUa = settings.userAgent.ifBlank { global?.defaultUserAgent.orEmpty() }.ifBlank { Http.FALLBACK_UA }
         val defaultReferer = settings.referer.ifBlank { global?.defaultReferer.orEmpty() }.trim()
@@ -56,6 +58,22 @@ object SourceBuilder {
                 url = youtubeUrl,
                 rawUrl = youtubeUrl,
                 kind = SourceKind.YOUTUBE,
+                weight = 10.0,
+                userAgent = null,
+                referer = null,
+                isProxied = false
+            )
+        }
+
+        // 1.5) 央视官网：官方网页播放器直接播放，国内外都可用，不测速、不生成 [加速] 副本
+        val officialPage = channel.officialPage?.trim()
+        if (webEnabled && !officialPage.isNullOrEmpty() && officialPage.startsWith("http", ignoreCase = true)) {
+            sources += StreamSource(
+                key = "web",
+                name = "",
+                url = officialPage,
+                rawUrl = officialPage,
+                kind = SourceKind.WEB,
                 weight = 10.0,
                 userAgent = null,
                 referer = null,
