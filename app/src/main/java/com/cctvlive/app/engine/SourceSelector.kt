@@ -3,7 +3,7 @@ package com.cctvlive.app.engine
 import com.cctvlive.app.data.model.SourceKind
 import com.cctvlive.app.data.model.SourceState
 
-/** 智能择优：YouTube 优先 → 用户自己的订阅 → 直连优先保护 → [加速] 加权评分。 */
+/** 智能择优：先比清晰度（4K → 2K → 1080p → 720p），同档内 YouTube → 自己的订阅 → 直连优先保护 → [加速]；央视官网兜底。 */
 object SourceSelector {
     /** 直连优先保护阈值 */
     const val DIRECT_MIN_SPEED_KBPS = 300.0
@@ -28,21 +28,47 @@ object SourceSelector {
             state.probe.speedKBps >= DIRECT_MIN_SPEED_KBPS &&
             state.probe.ttfbMs < DIRECT_MAX_TTFB_MS
 
-    /** 选出当前最优线路；无可用线路时返回 null。 */
+    /** 各清晰度档位至少要有的下载速率，低于它说明这条线路带不动该清晰度。 */
+    private fun minSpeed(tier: Int): Double = when (tier) {
+        VideoSize.TIER_4K -> 1500.0
+        VideoSize.TIER_2K -> 800.0
+        VideoSize.TIER_1080 -> 400.0
+        else -> 200.0
+    }
+
+    private fun isPreferred(state: SourceState): Boolean =
+        !state.source.isProxied && state.source.weight >= PREFERRED_WEIGHT &&
+            state.probe.speedKBps >= PREFERRED_MIN_SPEED_KBPS
+
+    private fun fastEnough(state: SourceState, tier: Int): Boolean =
+        state.source.kind == SourceKind.YOUTUBE || isPreferred(state) || state.probe.speedKBps >= minSpeed(tier)
+
+    /**
+     * 选出当前最优线路；无可用线路时返回 null。
+     * 先按清晰度分档：4K → 2K → 1080p → 720p，同一档内再按原有规则择优；
+     * 这些都没有时用央视官网线路（720p）兜底，最后才是清晰度不足或没测出清晰度的线路。
+     */
     fun pickBest(states: List<SourceState>): SourceState? {
         val usable = states.filter { it.usable }
         if (usable.isEmpty()) return null
+        val lines = usable.filter { it.source.kind != SourceKind.WEB }
 
-        // 1) 可用的 YouTube 官方流拥有最高优先级
+        for (tier in VideoSize.TIER_4K downTo VideoSize.TIER_720) {
+            pickWithin(lines.filter { VideoSize.tier(it.probe.height) == tier && fastEnough(it, tier) })?.let { return it }
+        }
+        usable.firstOrNull { it.source.kind == SourceKind.WEB }?.let { return it }
+        return pickWithin(lines)
+    }
+
+    /** 同一清晰度档内的择优。 */
+    private fun pickWithin(usable: List<SourceState>): SourceState? {
+        if (usable.isEmpty()) return null
+
+        // 1) YouTube 官方流
         usable.firstOrNull { it.source.kind == SourceKind.YOUTUBE }?.let { return it }
 
         // 1.5) 首选线路（用户自己的订阅）够播就用
-        usable.filter {
-            !it.source.isProxied && it.source.weight >= PREFERRED_WEIGHT && it.probe.speedKBps >= PREFERRED_MIN_SPEED_KBPS
-        }.maxByOrNull { it.probe.speedKBps }?.let { return it }
-
-        // 1.6) 央视官网线路：排在公开订阅之前
-        usable.firstOrNull { it.source.kind == SourceKind.WEB }?.let { return it }
+        usable.filter(::isPreferred).maxByOrNull { it.probe.speedKBps }?.let { return it }
 
         val direct = usable.filter { !it.source.isProxied }
         val proxied = usable.filter { it.source.isProxied }

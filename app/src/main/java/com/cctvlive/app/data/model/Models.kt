@@ -123,7 +123,9 @@ data class ProbeResult(
     /** 实际交给播放器的地址（YouTube 为解析出的 hlsManifestUrl） */
     val playUrl: String? = null,
     val isHls: Boolean = true,
-    val error: String? = null
+    val error: String? = null,
+    /** 画面高度（像素），0 表示没测出来 */
+    val height: Int = 0
 ) {
     val ok: Boolean get() = status == ProbeStatus.OK
     val done: Boolean get() = status == ProbeStatus.OK || status == ProbeStatus.TIMEOUT || status == ProbeStatus.FAILED

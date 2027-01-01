@@ -36,6 +36,8 @@ object SpeedProbe {
     private const val PLAYLIST_MAX_BYTES = 512 * 1024L
 
     private val BANDWIDTH = Regex("BANDWIDTH=(\\d+)")
+    private val RESOLUTION = Regex("RESOLUTION=(\\d+)x(\\d+)")
+    private const val WEB_HEIGHT = 720
     private val executor = Executors.newCachedThreadPool { runnable ->
         Thread(runnable, "speed-probe").apply { isDaemon = true }
     }
@@ -83,7 +85,7 @@ object SpeedProbe {
                 Http.client().newCall(request(url, WebStage.USER_AGENT, null)).await().use { response ->
                     val ttfb = SystemClock.elapsedRealtime() - startedAt
                     if (response.isSuccessful) {
-                        ProbeResult(ProbeStatus.OK, ttfbMs = ttfb, httpCode = response.code, playUrl = source.url, isHls = false)
+                        ProbeResult(ProbeStatus.OK, ttfbMs = ttfb, httpCode = response.code, playUrl = source.url, isHls = false, height = WEB_HEIGHT)
                     } else {
                         failed(response.code, ttfb, "http ${response.code}")
                     }
@@ -168,16 +170,19 @@ object SpeedProbe {
                 if (contentType.contains("text/html") || contentType.contains("json")) {
                     return failed(response.code, ttfb, "not media")
                 }
-                val speed = measure(source) ?: return failed(response.code, ttfb, "no data")
-                return ProbeResult(ProbeStatus.OK, speed, ttfb, response.code, url, isHls = false)
+                val sample = measure(source) ?: return failed(response.code, ttfb, "no data")
+                return ProbeResult(ProbeStatus.OK, sample.speed, ttfb, response.code, url, isHls = false, height = sample.height)
             }
 
             var playlistUrl = response.request.url
             var playlist = readPlaylist(source)
+            var declaredHeight = 0
 
             // 主索引：取 BANDWIDTH 最高的子索引继续
             if (playlist.contains("#EXT-X-STREAM-INF")) {
-                val variant = pickVariant(playlist) ?: return failed(response.code, ttfb, "no variant")
+                val picked = pickVariant(playlist) ?: return failed(response.code, ttfb, "no variant")
+                val variant = picked.first
+                declaredHeight = picked.second
                 val variantUrl = playlistUrl.resolve(variant) ?: return failed(response.code, ttfb, "bad variant url")
                 group.newCall(request(variantUrl, userAgent, referer)).execute().use { variantResponse ->
                     if (!variantResponse.isSuccessful) {
@@ -196,9 +201,11 @@ object SpeedProbe {
                 if (!segmentResponse.isSuccessful) {
                     return failed(segmentResponse.code, ttfb, "segment HTTP ${segmentResponse.code}")
                 }
-                val speed = segmentResponse.body?.source()?.let { measure(it) }
+                val sample = segmentResponse.body?.source()?.let { measure(it) }
                     ?: return failed(segmentResponse.code, ttfb, "empty segment")
-                return ProbeResult(ProbeStatus.OK, speed, ttfb, response.code, url, isHls = true)
+                // 以分片里实际的画面为准，读不出来再用索引里声明的分辨率
+                val height = if (sample.height > 0) sample.height else declaredHeight
+                return ProbeResult(ProbeStatus.OK, sample.speed, ttfb, response.code, url, isHls = true, height = height)
             }
         }
     }
@@ -219,38 +226,48 @@ object SpeedProbe {
         return source.buffer.clone().readUtf8()
     }
 
-    private fun pickVariant(master: String): String? {
+    /** 返回码率最高的子索引地址及其声明的画面高度（未声明为 0）。 */
+    private fun pickVariant(master: String): Pair<String, Int>? {
         var best: String? = null
+        var bestHeight = 0
         var bestBandwidth = -1L
         var pending = -1L
+        var pendingHeight = 0
         for (raw in master.lineSequence()) {
             val line = raw.trim()
             if (line.startsWith("#EXT-X-STREAM-INF")) {
                 pending = BANDWIDTH.find(line)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+                pendingHeight = RESOLUTION.find(line)?.groupValues?.get(2)?.toIntOrNull() ?: 0
             } else if (line.isNotEmpty() && !line.startsWith("#") && pending >= 0) {
                 if (pending > bestBandwidth) {
                     bestBandwidth = pending
                     best = line
+                    bestHeight = pendingHeight
                 }
                 pending = -1
             }
         }
-        return best
+        return best?.let { it to bestHeight }
     }
 
     /** 读取最多 1 MB / 3 秒，返回 KB/s；数据不足 1 KB 视为无效。 */
-    private fun measure(source: BufferedSource): Double? {
+    private class Sample(val speed: Double, val height: Int)
+
+    private fun measure(source: BufferedSource): Sample? {
         val buffer = ByteArray(16 * 1024)
+        val kept = ByteArray(SAMPLE_MAX_BYTES.toInt())
         val begin = SystemClock.elapsedRealtime()
         var total = 0L
         while (total < SAMPLE_MAX_BYTES) {
             val read = source.read(buffer)
             if (read < 0) break
+            System.arraycopy(buffer, 0, kept, total.toInt(), minOf(read, kept.size - total.toInt()))
             total += read
             if (SystemClock.elapsedRealtime() - begin >= SAMPLE_MAX_MS) break
         }
         if (total < 1024) return null
         val elapsedMs = (SystemClock.elapsedRealtime() - begin).coerceAtLeast(20)
-        return total / 1024.0 / (elapsedMs / 1000.0)
+        val speed = total / 1024.0 / (elapsedMs / 1000.0)
+        return Sample(speed, VideoSize.detectHeight(kept, minOf(total, SAMPLE_MAX_BYTES).toInt()))
     }
 }

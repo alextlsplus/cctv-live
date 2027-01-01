@@ -454,7 +454,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), P
         val startedAt = SystemClock.elapsedRealtime()
         val result = SpeedProbe.probe(source)
         Log.i(TAG, "probe ${source.kind} proxied=${source.isProxied} ${result.status} http=${result.httpCode} " +
-            "${result.speedKBps.toInt()}KB/s ttfb=${result.ttfbMs}ms took=${SystemClock.elapsedRealtime() - startedAt}ms " +
+            "${result.speedKBps.toInt()}KB/s h=${result.height} ttfb=${result.ttfbMs}ms took=${SystemClock.elapsedRealtime() - startedAt}ms " +
             "err=${result.error} url=${source.url}")
         setProbe(source.key, result)
         result

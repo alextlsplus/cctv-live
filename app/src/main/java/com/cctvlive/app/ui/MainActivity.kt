@@ -30,6 +30,7 @@ import com.cctvlive.app.BuildConfig
 import com.cctvlive.app.R
 import com.cctvlive.app.data.model.ProbeStatus
 import com.cctvlive.app.data.model.SourceKind
+import com.cctvlive.app.engine.VideoSize
 import com.cctvlive.app.player.WebStage
 import com.cctvlive.app.youtube.YouTubeResolver
 import com.cctvlive.app.data.model.SourceState
@@ -236,9 +237,10 @@ class MainActivity : AppCompatActivity() {
             else -> getString(R.string.probing)
         }
         binding.tvCurrentSpeed.text = when {
-            current == null || current.source.kind == SourceKind.WEB -> ""
-            state.phase == Phase.PLAYING || state.speedKBps > 0 -> formatSpeed(state.speedKBps)
-            else -> ""
+            current == null -> ""
+            current.source.kind == SourceKind.WEB -> VideoSize.label(current.probe.height)
+            state.phase == Phase.PLAYING || state.speedKBps > 0 -> withSize(current.probe.height, formatSpeed(state.speedKBps))
+            else -> VideoSize.label(current.probe.height)
         }
         chipAdapter.submitList(state.sources.filter { it.source.key != state.currentKey }.map { toChip(it) })
 
@@ -249,8 +251,9 @@ class MainActivity : AppCompatActivity() {
         val name = Labels.source(this, state.source)
         val suffix = when {
             state.playFailed -> getString(R.string.status_failed)
-            state.probe.status == ProbeStatus.OK && state.source.kind == SourceKind.WEB -> getString(R.string.status_ready)
-            state.probe.status == ProbeStatus.OK -> formatSpeed(state.probe.speedKBps)
+            state.probe.status == ProbeStatus.OK && state.source.kind == SourceKind.WEB ->
+                withSize(state.probe.height, getString(R.string.status_ready))
+            state.probe.status == ProbeStatus.OK -> withSize(state.probe.height, formatSpeed(state.probe.speedKBps))
             state.probe.status == ProbeStatus.TIMEOUT -> getString(R.string.status_timeout)
             state.probe.error == YouTubeResolver.NOT_LIVE -> getString(R.string.status_not_live)
             state.probe.status == ProbeStatus.FAILED -> getString(R.string.status_failed)
@@ -264,6 +267,9 @@ class MainActivity : AppCompatActivity() {
             testing = !state.probe.done
         )
     }
+
+    private fun withSize(height: Int, text: String): String =
+        VideoSize.label(height).let { if (it.isEmpty()) text else "$it $text" }
 
     private fun formatSpeed(kbps: Double): String =
         if (kbps >= 1024) String.format(Locale.US, "%.1f MB/s", kbps / 1024.0)
